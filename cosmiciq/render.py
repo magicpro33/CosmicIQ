@@ -1,4 +1,4 @@
-"""The CosmicIQ screens: welcome, tonight, circle, bonds, lookup, traveler."""
+"""The CosmicIQ screens: welcome, tonight, horizon, circle, bonds, lookup, traveler."""
 
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ from cosmiciq.astronomy import (
     rare_events,
     upcoming_phases,
 )
+from cosmiciq.horizon import month_view, year_line, year_tiles
 from cosmiciq.htmlbits import brand_logo, chips, constellation_svg, esc, event_svg, meter, moon_svg
 from cosmiciq.memory import birthday_bell
 from cosmiciq.profile import (
@@ -56,6 +57,7 @@ Commit = Callable[..., None]
 
 PAGES = {
     "today": "Tonight's Sky",
+    "horizon": "Month & Year",
     "moon": "Moon Phase",
     "circle": "Your Circle",
     "bonds": "Cosmic Bonds",
@@ -591,7 +593,9 @@ def shell(profile: dict[str, Any], commit: Commit, store: StarStore) -> None:
         st.caption(f"{pretty_date(moment.date())} · {timezone_label(profile['timezone'])}")
         st.caption("The page turns at midnight.")
     page = st.session_state.nav
-    if page == "moon":
+    if page == "horizon":
+        horizon_page(profile)
+    elif page == "moon":
         moon_page(profile)
     elif page == "circle":
         circle(profile, commit)
@@ -603,6 +607,102 @@ def shell(profile: dict[str, Any], commit: Commit, store: StarStore) -> None:
         traveler(profile, commit, store)
     else:
         tonight(profile)
+
+
+def _set_horizon_month(month: int) -> None:
+    st.session_state.horizon_month = month
+
+
+def _set_horizon_year(year: int) -> None:
+    st.session_state.horizon_year = year
+
+
+def horizon_page(profile: dict[str, Any]) -> None:
+    record = get_sign(profile["sign"])
+    today = local_now(profile["timezone"]).date()
+    anchor = today.year
+    year = int(st.session_state.get("horizon_year") or anchor)
+    year = max(anchor - 1, min(anchor + 1, year))
+    month = int(st.session_state.get("horizon_month") or today.month)
+    if month < 1 or month > 12:
+        month = today.month
+    view = month_view(profile["sign"], year, month, today)
+    when = " · this month" if view.current else ""
+    st.markdown(
+        f"""
+<div class="hero">
+  <div class="hero-glyph floaty">{esc(record["glyph"])}</div>
+  <div>
+    <p class="eyebrow">{esc(record["name"])}</p>
+    <h1>{view.year}</h1>
+    <p class="lede">{esc(year_line(profile["sign"]))}</p>
+  </div>
+</div>
+""",
+        unsafe_allow_html=True,
+    )
+    with st.container(horizontal=True, gap="small", key="horizonyears"):
+        st.button(
+            str(year - 1),
+            key="horizon_prev",
+            disabled=year <= anchor - 1,
+            on_click=_set_horizon_year,
+            args=(year - 1,),
+            width=120,
+        )
+        st.button(
+            str(year + 1),
+            key="horizon_next",
+            disabled=year >= anchor + 1,
+            on_click=_set_horizon_year,
+            args=(year + 1,),
+            width=120,
+        )
+    st.markdown(
+        '<p class="eyebrow">The year</p><p>Tap a month. The gold month is the one open below.</p>',
+        unsafe_allow_html=True,
+    )
+    tiles = year_tiles(profile["sign"], year, today)
+    with st.container(key="horizonyear"):
+        for start in range(0, len(tiles), 3):
+            columns = st.columns(3, gap="small", wrap=False)
+            for column, tile in zip(columns, tiles[start : start + 3]):
+                label = f"{tile.short} now" if tile.current else f"{tile.short}  {tile.word}"
+                with column:
+                    st.button(
+                        label,
+                        key=f"horizon_{year}_{tile.month}",
+                        type="primary" if tile.month == month else "secondary",
+                        help=f"Open {tile.name}" + (" · this month" if tile.current else ""),
+                        on_click=_set_horizon_month,
+                        args=(tile.month,),
+                        width="stretch",
+                    )
+    st.markdown(
+        f"""
+<div class="card">
+  <p class="eyebrow">{esc(view.word)}{esc(when)}</p>
+  <h2>{esc(view.name)}</h2>
+  <p class="reading">{esc(view.theme)}</p>
+  <p>{esc(view.modality)}</p>
+</div>
+<div class="trio">
+  <article class="card"><p class="eyebrow">Lean into</p><p>{esc(view.lean)}</p></article>
+  <article class="card"><p class="eyebrow">Watch for</p><p>{esc(view.watch)}</p></article>
+  <article class="card"><p class="eyebrow">One move</p><p>{esc(view.move)}</p></article>
+</div>
+<p class="eyebrow">The weeks</p>
+<div class="weeks">
+{"".join(
+    f'<article class="week{" on" if week.current else ""}">'
+    f'<div><p class="week-word">{esc(week.word)}</p><p class="footnote">{esc(week.label)}</p></div>'
+    f"<p>{esc(week.line)}</p></article>"
+    for week in view.weeks
+)}
+</div>
+""",
+        unsafe_allow_html=True,
+    )
 
 
 def tonight(profile: dict[str, Any]) -> None:

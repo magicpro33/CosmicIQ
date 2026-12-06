@@ -20,6 +20,7 @@ streamlit run app.py
 ## What you can do
 
 - **Tonight's Sky** is the daily page for the sign on your chart: a reading, the moon, a lucky number, color, and hour, a one-minute ritual, and a peek at tomorrow. It stays the same until midnight in the timezone on your chart, then it rewrites itself. In Advanced it also shows your sun, moon, and rising.
+- **Month & Year** is the longer view of that same sign. The year is twelve months you can tap. The open month shows what to lean into, what to watch, one move, and the weeks. You can also look at last year and next year.
 - **Moon Phase** is the almanac: the phase in the sky now, what it holds, the next new moons and quarters and full moons, and rare events with a drawing for each.
 - **Basic / Advanced** sits under the menu. Basic is the default. Advanced asks for a birth moment on the Traveler page and on each person in the circle, and Star Lookup can open a birth moment too.
 - **Your Circle** keeps the invite at the top. People you add sit below it as small stars. Tap a star for the sign breakdown. Tonight's Sky shows a birthday only when it falls within the next five days, and a browser notice can start then too.

@@ -23,6 +23,7 @@ from cosmiciq.profile import (
     profile_from_storage,
 )
 from cosmiciq.places import search_places
+from cosmiciq.horizon import month_spans, month_view, year_line, year_tiles
 from cosmiciq.signs import SIGN_ORDER, cusp_neighbor, sun_sign
 from cosmiciq.sky import (
     bond_between,
@@ -114,6 +115,42 @@ def test_daily_reading_holds_still_then_turns() -> None:
         nxt = daily_reading(sign, today + timedelta(days=1))
         assert nxt.paragraph != first.paragraph
         assert "{" not in first.paragraph
+
+
+def test_month_and_year_cover_the_sign() -> None:
+    today = date(2026, 12, 5)
+    for sign in SIGN_ORDER:
+        line = year_line(sign)
+        assert line
+        assert "{" not in line
+        tiles = year_tiles(sign, 2026, today)
+        assert [tile.month for tile in tiles] == list(range(1, 13))
+        assert sum(tile.current for tile in tiles) == 1
+        assert tiles[11].current
+        assert tiles[11].word == "Hearth"
+        for month in range(1, 13):
+            view = month_view(sign, 2026, month, today)
+            assert view.name
+            assert view.theme and view.lean and view.watch and view.move
+            assert view.modality
+            assert "{" not in view.theme + view.lean + view.watch + view.move
+            spans = month_spans(2026, month)
+            assert [(week.start, week.end) for week in view.weeks] == spans
+            days = []
+            cursor = spans[0][0]
+            last = spans[-1][1]
+            while cursor <= last:
+                days.append(cursor)
+                cursor += timedelta(days=1)
+            assert days[0].day == 1
+            assert days[-1].day == calendar.monthrange(2026, month)[1]
+            assert len(days) == days[-1].day
+            assert all("{" not in week.line for week in view.weeks)
+            assert sum(week.current for week in view.weeks) == (1 if month == 12 else 0)
+        december = month_view(sign, 2026, 12, today)
+        assert december.weeks[0].current
+        assert december.current
+        assert not month_view(sign, 2027, 12, today).current
 
 
 def test_bonds_cover_every_pair_and_relation() -> None:

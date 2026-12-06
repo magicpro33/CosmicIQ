@@ -39,6 +39,8 @@ elif st.session_state.get("profile") is None:
     scroll_token = "welcome"
 else:
     scroll_token = "sky-" + str(st.session_state.get("nav", "today"))
+    if st.session_state.get("nav") == "horizon":
+        scroll_token += f"-{st.session_state.get('horizon_year')}-{st.session_state.get('horizon_month')}"
 
 remembered = memory_vault(payload=payload, write=write, scroll_token=scroll_token)
 

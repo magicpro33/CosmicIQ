@@ -337,6 +337,42 @@ a, a:visited {
   line-height: 1.2;
   font-size: 0.92rem;
 }
+[class*="st-key-horizonyear"] button[data-testid="stBaseButton-primary"],
+[class*="st-key-horizonyear"] button[data-testid="stBaseButton-secondary"] {
+  width: 100% !important;
+  min-height: 4.6rem;
+  padding: 0.45rem 0.35rem !important;
+  border-radius: 18px !important;
+  white-space: pre-line !important;
+  line-height: 1.2 !important;
+  font-size: 0.98rem !important;
+}
+[class*="st-key-horizonyears"] {
+  margin: 0.2rem 0 0.8rem;
+}
+.weeks { display: flex; flex-direction: column; gap: 0.55rem; margin: 0.2rem 0 1rem; }
+.week {
+  display: grid;
+  grid-template-columns: 9.5rem 1fr;
+  gap: 0.75rem;
+  align-items: center;
+  border: 1px solid rgba(232, 200, 114, 0.28);
+  border-radius: 18px;
+  padding: 0.8rem 0.95rem;
+  background: rgba(12, 18, 40, 0.55);
+}
+.week.on {
+  border-color: #E8C872;
+  background: rgba(232, 200, 114, 0.12);
+  box-shadow: 0 0 18px rgba(232, 200, 114, 0.12);
+}
+.week p { margin: 0; }
+.week-word {
+  font-family: Cinzel, Palatino, Georgia, serif;
+  color: #FFF1C4;
+  letter-spacing: 0.06em;
+  font-size: 1.05rem;
+}
 .event-title {
   font-family: "Cinzel", serif;
   font-size: 1.55rem;
@@ -570,7 +606,25 @@ footer, footer a { color: #C6B07A !important; }
 }
 
 @media (max-width: 780px) {
-  .hero, .trio, .event, .phase-card { grid-template-columns: 1fr; }
+  .hero, .trio, .event, .phase-card, .week { grid-template-columns: 1fr; }
+  [class*="st-key-horizonyear"] [data-testid="stHorizontalBlock"] {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+  }
+  [class*="st-key-horizonyear"] [data-testid="stColumn"] {
+    width: 33.33% !important;
+    min-width: 0 !important;
+    flex: 1 1 33.33% !important;
+  }
+  [class*="st-key-horizonyear"] button[data-testid="stBaseButton-primary"],
+  [class*="st-key-horizonyear"] button[data-testid="stBaseButton-secondary"] {
+    font-size: 0.78rem !important;
+    min-height: 3.5rem;
+    padding: 0.3rem 0.2rem !important;
+    white-space: pre-line !important;
+    line-height: 1.15 !important;
+  }
   .event, .phase-card { justify-items: stretch; text-align: center; }
   .event h3, .phase-card h3, .event p, .phase-card p, .event .eyebrow, .phase-card .eyebrow { text-align: center; }
   .event > div:first-child, .phase-card > div:first-child { display: flex; justify-content: center; }
