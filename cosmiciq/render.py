@@ -18,7 +18,7 @@ from cosmiciq.astronomy import (
     rare_events,
     upcoming_phases,
 )
-from cosmiciq.htmlbits import chips, constellation_svg, esc, event_svg, meter, moon_svg
+from cosmiciq.htmlbits import brand_logo, chips, constellation_svg, esc, event_svg, meter, moon_svg
 from cosmiciq.memory import birthday_bell
 from cosmiciq.profile import (
     DEFAULT_TIMEZONE,
@@ -217,6 +217,7 @@ def welcome(commit: Commit, store: StarStore) -> None:
     st.markdown(
         f"""
 <div class="welcome-hero">
+  {brand_logo(wide=True)}
   {zodiac_ring()}
   <h1 class="wordmark">COSMICIQ</h1>
   <p class="lede">Your sign, your people, and a sky that turns the page at midnight.</p>
@@ -529,9 +530,9 @@ def shell(profile: dict[str, Any], commit: Commit, store: StarStore) -> None:
         st.session_state.nav = "today"
     with st.sidebar:
         st.markdown(
-            """
+            f"""
 <div class="side-brand">
-  <div class="side-star">✦</div>
+  {brand_logo()}
   <div>
     <div class="wordmark small">COSMICIQ</div>
     <div class="side-tag">a pocket planetarium</div>
@@ -751,7 +752,6 @@ def _birthdays_on_home(profile: dict[str, Any], today: date) -> None:
         )
         return
     soon = [row for row in rows if row["days"] <= REMINDER_DAYS]
-    later = [row for row in rows if row["days"] > REMINDER_DAYS][:4]
     if soon:
         notices = []
         blocks = []
@@ -784,18 +784,6 @@ def _birthdays_on_home(profile: dict[str, Any], today: date) -> None:
             unsafe_allow_html=True,
         )
         birthday_bell(notices)
-    if later:
-        lines = []
-        for row in later:
-            lines.append(
-                f"<li>{esc(row['name'])} · {esc(MONTHS[row['month'] - 1])} {row['day']} · in {row['days']} days</li>"
-            )
-        st.markdown(
-            '<div class="card"><p class="eyebrow">Later birthdays</p><ul>'
-            + "".join(lines)
-            + "</ul></div>",
-            unsafe_allow_html=True,
-        )
 
 
 def _toggle_seat(person_id: str) -> None:

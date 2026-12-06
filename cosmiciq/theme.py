@@ -199,9 +199,26 @@ a, a:visited {
 }
 .side-brand {
   display: flex;
-  gap: 0.75rem;
-  align-items: center;
-  margin: 0.4rem 0 1rem;
+  flex-direction: column;
+  gap: 0.55rem;
+  align-items: flex-start;
+  margin: 0.2rem 0 1rem;
+}
+.brand-link { display: block; line-height: 0; }
+.brand-logo {
+  width: 100%;
+  max-width: 180px;
+  height: auto;
+  display: block;
+  border-radius: 10px;
+}
+.brand-logo.wide { max-width: 240px; margin: 0 auto 0.15rem; }
+.welcome-hero .orbit { width: 200px; height: 200px; margin: 0 auto; }
+.welcome-hero .orbit::before { inset: 12px; }
+.welcome-hero .orbit::after { inset: 34px; }
+.welcome-hero .ring span {
+  font-size: 1.15rem;
+  transform: rotate(calc(var(--i) * 30deg)) translateY(-84px) rotate(calc(var(--i) * -30deg));
 }
 .side-star {
   font-size: 1.6rem;

@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from cosmiciq.astronomy import natal_lights, rare_events, upcoming_phases
-from cosmiciq.htmlbits import chips, constellation_svg, event_svg, moon_svg
+from cosmiciq.htmlbits import HOME_URL, brand_logo, chips, constellation_svg, event_svg, moon_svg
 from cosmiciq.profile import (
     REMINDER_DAYS,
     ChartError,
@@ -374,6 +374,14 @@ def test_birthday_watch_starts_five_days_out_and_wraps_the_year() -> None:
     assert rows[0]["days"] == 3
     assert rows[0]["days"] <= REMINDER_DAYS
     assert rows[1]["days"] > REMINDER_DAYS
+
+
+def test_logo_links_home() -> None:
+    markup = brand_logo()
+    assert f'href="{HOME_URL}"' in markup
+    assert "AI Upscale" in markup
+    assert "<script" not in markup
+    assert markup.startswith("<a ") and markup.endswith("</a>")
 
 
 def test_city_search_finds_austin() -> None:

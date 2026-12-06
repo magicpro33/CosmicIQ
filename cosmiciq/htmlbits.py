@@ -2,12 +2,28 @@
 
 from __future__ import annotations
 
+import base64
 import html
 import math
+from pathlib import Path
+
+HOME_URL = "https://aiupscalellc.netlify.app/donate"
+_LOGO_PATH = Path(__file__).resolve().parent / "brand" / "ai-upscale.jpg"
+_LOGO_SRC = "data:image/jpeg;base64," + base64.b64encode(_LOGO_PATH.read_bytes()).decode("ascii")
 
 
 def esc(value: object) -> str:
     return html.escape(str(value), quote=True)
+
+
+def brand_logo(*, wide: bool = False) -> str:
+    """The AI Upscale mark, linked to the homepage."""
+    klass = "brand-logo wide" if wide else "brand-logo"
+    return (
+        f'<a class="brand-link" href="{esc(HOME_URL)}">'
+        f'<img class="{klass}" alt="AI Upscale" src="{_LOGO_SRC}">'
+        "</a>"
+    )
 
 
 def moon_svg(fraction: float, phase_name: str, uid: str = "moon") -> str:
