@@ -205,14 +205,20 @@ a, a:visited {
   margin: 0.2rem 0 1rem;
 }
 .brand-link { display: block; line-height: 0; }
-.brand-logo {
-  width: 100%;
-  max-width: 180px;
-  height: auto;
+.brand-logo,
+[data-testid="stSidebar"] img.brand-logo {
+  width: 135px !important;
+  max-width: 135px !important;
+  height: auto !important;
   display: block;
-  border-radius: 10px;
+  border-radius: 8px;
 }
-.brand-logo.wide { max-width: 240px; margin: 0 auto 0.15rem; }
+.brand-logo.wide,
+.welcome-hero img.brand-logo.wide {
+  width: 120px !important;
+  max-width: 120px !important;
+  margin: 0 auto 0.15rem;
+}
 .welcome-hero .orbit { width: 200px; height: 200px; margin: 0 auto; }
 .welcome-hero .orbit::before { inset: 12px; }
 .welcome-hero .orbit::after { inset: 34px; }
@@ -226,7 +232,6 @@ a, a:visited {
   text-shadow: 0 0 16px rgba(246, 227, 164, 0.75);
   animation: pulse 3.4s ease-in-out infinite;
 }
-.side-tag { color: #E7D7A1; font-size: 0.86rem; }
 .mini-traveler {
   display: flex;
   gap: 0.7rem;

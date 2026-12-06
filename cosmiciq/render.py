@@ -535,10 +535,7 @@ def shell(profile: dict[str, Any], commit: Commit, store: StarStore) -> None:
             f"""
 <div class="side-brand">
   {brand_logo()}
-  <div>
-    <div class="wordmark small">COSMICIQ</div>
-    <div class="side-tag">a pocket planetarium</div>
-  </div>
+  <div class="wordmark small">COSMICIQ</div>
 </div>
 """,
             unsafe_allow_html=True,
