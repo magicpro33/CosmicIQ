@@ -18,6 +18,7 @@ def memory_vault(*, payload: str, write: bool, scroll_token: str = "") -> str | 
         payload=payload,
         write=bool(write),
         scrollToken=scroll_token,
+        notices=[],
         key="cosmiciq_memory",
         default=None,
         tab_index=-1,
@@ -25,3 +26,16 @@ def memory_vault(*, payload: str, write: bool, scroll_token: str = "") -> str | 
     if value is None or isinstance(value, (str, dict)):
         return value
     return None
+
+
+def birthday_bell(notices: list[dict[str, str]]) -> None:
+    """Ask the browser to show a birthday notice. The chart memory is left alone."""
+    _VAULT(
+        payload="",
+        write=False,
+        scrollToken="",
+        notices=notices,
+        key="cosmiciq_bell",
+        default=None,
+        tab_index=-1,
+    )

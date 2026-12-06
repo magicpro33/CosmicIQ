@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import calendar
 import json
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any, Callable
 
 import streamlit as st
@@ -19,13 +19,17 @@ from cosmiciq.astronomy import (
     upcoming_phases,
 )
 from cosmiciq.htmlbits import chips, constellation_svg, esc, event_svg, meter, moon_svg
+from cosmiciq.memory import birthday_bell
 from cosmiciq.profile import (
     DEFAULT_TIMEZONE,
     MAX_CHART_BYTES,
     MAX_PEOPLE,
     RELATIONS,
     TIMEZONES,
+    REMINDER_DAYS,
     ChartError,
+    birthday_watch,
+    next_birthday,
     clean_name,
     clean_star_key,
     new_person,
@@ -648,6 +652,7 @@ def tonight(profile: dict[str, Any]) -> None:
 """,
         unsafe_allow_html=True,
     )
+    _birthdays_on_home(profile, today)
     if _advanced(profile):
         st.markdown('<p class="eyebrow">Your three lights</p>', unsafe_allow_html=True)
         _show_lights(profile["sign"], _lights_for(profile, profile["timezone"]))
@@ -720,11 +725,164 @@ def tonight(profile: dict[str, Any]) -> None:
     )
 
 
-def _clear_prefix(prefix: str) -> None:
-    for key in list(st.session_state.keys()):
-        text = str(key)
-        if text.startswith(prefix) and not text.endswith("_save"):
-            del st.session_state[text]
+def _birthday_phrase(name: str, relation: str, days: int) -> str:
+    who = f"{name}, your {relation.lower()},"
+    if days == 0:
+        return f"{who} has a birthday today."
+    if days == 1:
+        return f"{who} has a birthday tomorrow."
+    return f"{who} has a birthday in {days} days."
+
+
+def _birthdays_on_home(profile: dict[str, Any], today: date) -> None:
+    people = profile["people"]
+    if not people:
+        return
+    rows = birthday_watch(people, today)
+    if not rows:
+        st.markdown(
+            """
+<div class="card">
+  <p class="eyebrow">Birthdays</p>
+  <p>Add a month and a day for someone in your circle. CosmicIQ will keep the date here, and start a reminder five days before.</p>
+</div>
+""",
+            unsafe_allow_html=True,
+        )
+        return
+    soon = [row for row in rows if row["days"] <= REMINDER_DAYS]
+    later = [row for row in rows if row["days"] > REMINDER_DAYS][:4]
+    if soon:
+        notices = []
+        blocks = []
+        for row in soon:
+            sign_name = str(get_sign(row["sign"])["name"]) if row["sign"] in SIGN_ORDER else ""
+            phrase = _birthday_phrase(row["name"], row["relation"], row["days"])
+            when = f"{MONTHS[row['month'] - 1]} {row['day']}"
+            blocks.append(
+                f"<p><strong>{esc(phrase)}</strong> {esc(when)}"
+                + (f" · {esc(sign_name)}." if sign_name else ".")
+                + "</p>"
+            )
+            if row["days"] == 0:
+                title = f"{row['name']}'s birthday is today"
+            elif row["days"] == 1:
+                title = f"{row['name']}'s birthday is tomorrow"
+            else:
+                title = f"{row['name']}'s birthday is in {row['days']} days"
+            notices.append(
+                {
+                    "id": f"{row['id']}:{today.isoformat()}",
+                    "title": title,
+                    "body": f"{phrase} {when}. {sign_name}".strip(),
+                }
+            )
+        st.markdown(
+            '<div class="banner"><p class="eyebrow">Birthday watch</p>'
+            + "".join(blocks)
+            + "<p class='footnote'>This reminder starts five days before the day, and it stays through the birthday.</p></div>",
+            unsafe_allow_html=True,
+        )
+        birthday_bell(notices)
+    if later:
+        lines = []
+        for row in later:
+            lines.append(
+                f"<li>{esc(row['name'])} · {esc(MONTHS[row['month'] - 1])} {row['day']} · in {row['days']} days</li>"
+            )
+        st.markdown(
+            '<div class="card"><p class="eyebrow">Later birthdays</p><ul>'
+            + "".join(lines)
+            + "</ul></div>",
+            unsafe_allow_html=True,
+        )
+
+
+def _toggle_seat(person_id: str) -> None:
+    if st.session_state.get("circle_open") == person_id:
+        st.session_state.circle_open = None
+    else:
+        st.session_state.circle_open = person_id
+    st.session_state.editing = None
+    st.session_state.confirm_release = None
+
+
+def _member_breakdown(profile: dict[str, Any], person: dict[str, Any], commit: Commit) -> None:
+    record = get_sign(person["sign"])
+    month, day = parse_month_day(person.get("birthdate") or "")
+    birthday = ""
+    if month and day:
+        when, days = next_birthday(month, day, local_now(profile["timezone"]).date())
+        birthday = _birthday_phrase(person["name"], person["relation"], days)
+        birthday = f"{MONTHS[month - 1]} {day}. {birthday}"
+    else:
+        birthday = "No birthday on the chart yet. Edit them to add a month and a day."
+    lights = ""
+    if _advanced(profile):
+        found = _lights_for(person, profile["timezone"])
+        bits = []
+        if found.moon.signs:
+            bits.append("Moon " + ", ".join(str(get_sign(sign)["name"]) for sign in found.moon.signs))
+        if found.rising.signs:
+            bits.append("Rising " + ", ".join(str(get_sign(sign)["name"]) for sign in found.rising.signs))
+        if bits:
+            lights = f"<p>{esc(' · '.join(bits))}</p>"
+    st.markdown(
+        f"""
+<div class="card">
+  <p class="eyebrow">{esc(person["relation"])}</p>
+  <h2>{esc(record["glyph"])}  {esc(person["name"])}</h2>
+  <p>{esc(birthday)}</p>
+  {lights}
+</div>
+""",
+        unsafe_allow_html=True,
+    )
+    _dossier(person["sign"], profile)
+    left, right = st.columns(2)
+    with left:
+        st.button(
+            "Edit",
+            key=f"editbtn_{person['id']}",
+            on_click=lambda pid=person["id"]: st.session_state.update(editing=pid),
+            width="stretch",
+        )
+    with right:
+        st.button(
+            "Let them drift",
+            key=f"drift_{person['id']}",
+            on_click=lambda pid=person["id"]: st.session_state.update(confirm_release=pid),
+            width="stretch",
+        )
+    if st.session_state.get("confirm_release") == person["id"]:
+        st.caption(f"Release {person['name']} from your circle?")
+
+        def release(pid: str = person["id"]) -> None:
+            updated = dict(profile)
+            updated["people"] = [item for item in profile["people"] if item["id"] != pid]
+            st.session_state.confirm_release = None
+            st.session_state.editing = None
+            st.session_state.circle_open = None
+            commit(updated)
+
+        stay_l, stay_r = st.columns(2)
+        with stay_l:
+            st.button("Yes, release", key=f"yes_{person['id']}", on_click=release, type="primary")
+        with stay_r:
+            st.button(
+                "Keep them",
+                key=f"keep_{person['id']}",
+                on_click=lambda: st.session_state.update(confirm_release=None),
+            )
+    if st.session_state.get("editing") == person["id"]:
+        _person_form(
+            f"edit_{person['id']}",
+            commit,
+            profile,
+            title="Redraw their star",
+            button="Save changes",
+            preset=person,
+        )
 
 
 def circle(profile: dict[str, Any], commit: Commit) -> None:
@@ -739,94 +897,64 @@ def circle(profile: dict[str, Any], commit: Commit) -> None:
     if _advanced(profile):
         st.caption("Advanced can also keep a moon sign and a rising sign for each person.")
     people = profile["people"]
+    if len(people) >= MAX_PEOPLE:
+        _banner(f"Your circle holds {MAX_PEOPLE} seats, and every seat is taken. Release someone to invite another.")
+    else:
+        generation = int(st.session_state.get("add_generation", 0))
+        _person_form(
+            f"add{generation}",
+            commit,
+            profile,
+            title="Invite someone into your sky",
+            button="Add to the circle",
+        )
+    st.markdown('<div class="hairline"></div>', unsafe_allow_html=True)
     if not people:
         st.markdown(
             """
 <div class="card">
-  <div class="hero-glyph">✺</div>
+  <p class="eyebrow">The circle</p>
   <h2>Your sky has room</h2>
-  <p>A circle can be one person or a whole table. Start with someone you actually talk to.</p>
+  <p>A circle can be one person or a whole table. The invite stays up here. People you add appear below, as small stars.</p>
 </div>
 """,
             unsafe_allow_html=True,
         )
-    editing = st.session_state.get("editing")
-    for person in people:
-        record = get_sign(person["sign"])
-        birth = ""
-        if person["birthdate"]:
-            month, day = parse_month_day(person["birthdate"])
-            if month and day:
-                birth = f" · birthday {MONTHS[month - 1]} {day}"
-        extra = ""
-        if _advanced(profile):
-            lights = _lights_for(person, profile["timezone"])
-            bits = []
-            if lights.moon.signs:
-                bits.append("Moon " + ", ".join(str(get_sign(sign)["name"]) for sign in lights.moon.signs))
-            if lights.rising.signs:
-                bits.append("Rising " + ", ".join(str(get_sign(sign)["name"]) for sign in lights.rising.signs))
-            if bits:
-                extra = f"<p class='footnote'>{esc(' · '.join(bits))}</p>"
-        st.markdown(
-            f"""
-<div class="card">
-  <p class="eyebrow">{esc(person["relation"])}</p>
-  <h3>{esc(record["glyph"])}  {esc(person["name"])}</h3>
-  <p>{esc(record["name"])} · {esc(record["element"])}{esc(birth)}</p>
-  {extra}
-</div>
-""",
-            unsafe_allow_html=True,
-        )
-        left, right = st.columns(2)
-        with left:
-            st.button(
-                "Edit",
-                key=f"editbtn_{person['id']}",
-                on_click=lambda pid=person["id"]: st.session_state.update(editing=pid),
-                width="stretch",
-            )
-        with right:
-            st.button(
-                "Let them drift",
-                key=f"drift_{person['id']}",
-                on_click=lambda pid=person["id"]: st.session_state.update(confirm_release=pid),
-                width="stretch",
-            )
-        if st.session_state.get("confirm_release") == person["id"]:
-            st.caption(f"Release {person['name']} from your circle?")
-
-            def release(pid: str = person["id"]) -> None:
-                updated = dict(profile)
-                updated["people"] = [item for item in profile["people"] if item["id"] != pid]
-                st.session_state.confirm_release = None
-                st.session_state.editing = None
-                commit(updated)
-
-            stay_l, stay_r = st.columns(2)
-            with stay_l:
-                st.button("Yes, release", key=f"yes_{person['id']}", on_click=release, type="primary")
-            with stay_r:
-                st.button(
-                    "Keep them",
-                    key=f"keep_{person['id']}",
-                    on_click=lambda: st.session_state.update(confirm_release=None),
-                )
-        if editing == person["id"]:
-            _person_form(
-                f"edit_{person['id']}",
-                commit,
-                profile,
-                title="Redraw their star",
-                button="Save changes",
-                preset=person,
-            )
-    st.markdown('<div class="hairline"></div>', unsafe_allow_html=True)
-    if len(people) >= MAX_PEOPLE:
-        _banner(f"Your circle holds {MAX_PEOPLE} seats, and every seat is taken. Release someone to invite another.")
         return
-    _person_form("add", commit, profile, title="Invite someone into your sky", button="Add to the circle")
+    st.markdown(
+        '<p class="eyebrow">The circle</p><p>Tap a star for the sign breakdown. The list stays small so a long circle still fits.</p>',
+        unsafe_allow_html=True,
+    )
+    open_id = st.session_state.get("circle_open")
+    if open_id and all(person["id"] != open_id for person in people):
+        open_id = None
+        st.session_state.circle_open = None
+    per_row = 4
+    for start in range(0, len(people), per_row):
+        columns = st.columns(per_row)
+        for column, person in zip(columns, people[start : start + per_row]):
+            record = get_sign(person["sign"])
+            short = person["name"] if len(person["name"]) <= 14 else person["name"][:13] + "…"
+            label = f"{record['glyph']}  {short}"
+            month, day = parse_month_day(person.get("birthdate") or "")
+            if month and day:
+                _when, days = next_birthday(month, day, local_now(profile["timezone"]).date())
+                if days <= REMINDER_DAYS:
+                    label = f"✦ {label}"
+            with column:
+                st.button(
+                    label,
+                    key=f"seat_{person['id']}",
+                    help=f"{person['name']} · {record['name']} · {person['relation']}",
+                    type="primary" if person["id"] == open_id else "secondary",
+                    on_click=_toggle_seat,
+                    args=(person["id"],),
+                    width="stretch",
+                )
+    chosen = next((person for person in people if person["id"] == st.session_state.get("circle_open")), None)
+    if chosen is None:
+        return
+    _member_breakdown(profile, chosen, commit)
 
 
 def _person_form(
@@ -842,7 +970,7 @@ def _person_form(
     name_key = f"{prefix}_name"
     if preset and name_key not in st.session_state:
         st.session_state[name_key] = preset["name"]
-    st.text_input("Their name", key=name_key, placeholder="Jules")
+    st.text_input("Their name", key=name_key, placeholder="A name")
     relation_key = f"{prefix}_relation"
     relation_kwargs: dict[str, Any] = {"key": relation_key}
     if relation_key not in st.session_state:
@@ -901,7 +1029,7 @@ def _person_form(
                 st.session_state[error_key] = f"Your circle already holds {MAX_PEOPLE}."
                 return
             people.append(person)
-            _clear_prefix("add_")
+            st.session_state.add_generation = int(st.session_state.get("add_generation", 0)) + 1
         updated["people"] = people
         st.session_state[error_key] = None
         commit(updated)

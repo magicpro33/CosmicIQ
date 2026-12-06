@@ -2,8 +2,22 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <style>
+      html, body { margin: 0; background: transparent; }
+      button.allow {
+        width: 100%;
+        background: #141C36;
+        color: #FFF1C4;
+        border: 1px solid #E8C872;
+        border-radius: 14px;
+        padding: 0.55rem 0.8rem;
+        font: 600 0.95rem Nunito, sans-serif;
+        cursor: pointer;
+      }
+    </style>
   </head>
   <body>
+    <div id="bell"></div>
     <script>
       (function () {
         var KEY = "cosmiciq.profile.v1";
@@ -115,8 +129,82 @@
           var stored = args.write ? write(args.payload || "") : read();
           publish(stored);
           scrollParent(args.scrollToken || "");
-          send("streamlit:setFrameHeight", { height: 0 });
+          var tall = showNotices(noticesOf(args));
+          send("streamlit:setFrameHeight", { height: tall ? 52 : 0 });
         });
+
+        function noticesOf(args) {
+          var notices = args.notices;
+          if (!notices) {
+            return [];
+          }
+          if (typeof notices === "string") {
+            try {
+              notices = JSON.parse(notices);
+            } catch (err) {
+              return [];
+            }
+          }
+          return Object.prototype.toString.call(notices) === "[object Array]" ? notices : [];
+        }
+
+        function fireNotices(notices) {
+          if (!window.Notification || Notification.permission !== "granted") {
+            return;
+          }
+          for (var i = 0; i < notices.length; i++) {
+            var item = notices[i] || {};
+            var stamp = "cosmiciq.notice." + String(item.id || i);
+            try {
+              if (window.sessionStorage.getItem(stamp)) {
+                continue;
+              }
+              window.sessionStorage.setItem(stamp, "1");
+            } catch (err) {
+              /* still try to show it once */
+            }
+            try {
+              new Notification(String(item.title || "Birthday coming up"), {
+                body: String(item.body || ""),
+              });
+            } catch (err) {
+              /* the banner on the page still tells them */
+            }
+          }
+        }
+
+        function showNotices(notices) {
+          var bell = document.getElementById("bell");
+          if (!bell) {
+            return false;
+          }
+          bell.innerHTML = "";
+          if (!notices.length || !window.Notification) {
+            return false;
+          }
+          if (Notification.permission === "granted") {
+            fireNotices(notices);
+            return false;
+          }
+          if (Notification.permission === "denied") {
+            return false;
+          }
+          var button = document.createElement("button");
+          button.className = "allow";
+          button.type = "button";
+          button.textContent = "Allow birthday notices on this browser";
+          button.onclick = function () {
+            var asking = Notification.requestPermission();
+            if (asking && asking.then) {
+              asking.then(function () {
+                showNotices(notices);
+                send("streamlit:setFrameHeight", { height: 0 });
+              });
+            }
+          };
+          bell.appendChild(button);
+          return true;
+        }
 
         send("streamlit:componentReady", { apiVersion: 1 });
       })();

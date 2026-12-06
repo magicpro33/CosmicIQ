@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -115,6 +115,53 @@ def parse_month_day(birthdate: str) -> tuple[int | None, int | None]:
         return int(month_text), int(day_text)
     except ValueError:
         return None, None
+
+
+REMINDER_DAYS = 5
+
+
+def next_birthday(month: int, day: int, today: date) -> tuple[date, int]:
+    """The next celebration of a month and day, and how many days away it is.
+
+    A February 29 birthday is kept on February 28 in a year that is not a leap year.
+    """
+
+    def on(year: int) -> date:
+        try:
+            return date(year, month, day)
+        except ValueError:
+            return date(year, 2, 28)
+
+    coming = on(today.year)
+    if coming < today:
+        coming = on(today.year + 1)
+    return coming, (coming - today).days
+
+
+def birthday_watch(people: list[dict[str, Any]], today: date) -> list[dict[str, Any]]:
+    """Circle members who have a month and day, soonest birthday first."""
+    rows: list[dict[str, Any]] = []
+    for person in people:
+        if not isinstance(person, dict):
+            continue
+        month, day = parse_month_day(str(person.get("birthdate") or ""))
+        if month is None or day is None:
+            continue
+        when, days = next_birthday(month, day, today)
+        rows.append(
+            {
+                "id": str(person.get("id") or ""),
+                "name": str(person.get("name") or ""),
+                "relation": str(person.get("relation") or "Friend"),
+                "sign": str(person.get("sign") or ""),
+                "month": month,
+                "day": day,
+                "when": when,
+                "days": days,
+            }
+        )
+    rows.sort(key=lambda row: (row["days"], row["name"]))
+    return rows
 
 
 def birthdate_string(month: int, day: int) -> str:

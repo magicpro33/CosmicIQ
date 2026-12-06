@@ -11,11 +11,14 @@ import pytest
 from cosmiciq.astronomy import natal_lights, rare_events, upcoming_phases
 from cosmiciq.htmlbits import chips, constellation_svg, event_svg, moon_svg
 from cosmiciq.profile import (
+    REMINDER_DAYS,
     ChartError,
+    birthday_watch,
     clean_name,
     make_star_key,
     new_person,
     new_profile,
+    next_birthday,
     normalize,
     profile_from_storage,
 )
@@ -347,6 +350,30 @@ def test_event_drawings_are_distinct_and_safe() -> None:
     nasty = event_svg("supermoon", '<script>alert("moon")</script>', "safe")
     assert "<script>" not in nasty
     assert "&lt;script&gt;" in nasty
+
+
+def test_birthday_watch_starts_five_days_out_and_wraps_the_year() -> None:
+    today = date(2026, 12, 5)
+    soon, days = next_birthday(12, 10, today)
+    assert soon == date(2026, 12, 10)
+    assert days == REMINDER_DAYS
+    later, later_days = next_birthday(12, 11, today)
+    assert later_days == 6
+    new_year, new_days = next_birthday(1, 2, today)
+    assert new_year == date(2027, 1, 2)
+    assert new_days == 28
+    assert next_birthday(12, 5, today)[1] == 0
+    # 2025 is not a leap year, so a Feb 29 birthday is kept on Feb 28.
+    assert next_birthday(2, 29, date(2025, 2, 27)) == (date(2025, 2, 28), 1)
+    assert next_birthday(2, 29, date(2024, 2, 28)) == (date(2024, 2, 29), 1)
+    jules = new_person("Jules", "Friend", "gemini", "--12-08")
+    sam = new_person("Sam", "Sibling", "pisces", "")
+    ami = new_person("Ami", "Partner", "leo", "--01-02")
+    rows = birthday_watch([sam, ami, jules], today)
+    assert [row["name"] for row in rows] == ["Jules", "Ami"]
+    assert rows[0]["days"] == 3
+    assert rows[0]["days"] <= REMINDER_DAYS
+    assert rows[1]["days"] > REMINDER_DAYS
 
 
 def test_city_search_finds_austin() -> None:

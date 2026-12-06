@@ -303,6 +303,23 @@ a, a:visited {
   box-shadow: 0 18px 46px rgba(0, 0, 0, 0.34), 0 0 24px rgba(232, 200, 114, 0.12);
 }
 .card h2, .card h3 { margin-top: 0; }
+[class*="st-key-seatgrid"] [data-testid="stVerticalBlock"] {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+  gap: 0.45rem;
+}
+[class*="st-key-seatgrid"] [data-testid="stElementContainer"] {
+  margin: 0 !important;
+  width: auto !important;
+}
+[class*="st-key-seatgrid"] button {
+  min-height: 4.1rem;
+  padding: 0.35rem 0.3rem;
+  border-radius: 16px;
+  white-space: normal;
+  line-height: 1.2;
+  font-size: 0.92rem;
+}
 .event-title {
   font-family: "Cinzel", serif;
   font-size: 1.55rem;
