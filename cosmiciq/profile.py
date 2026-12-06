@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from cosmiciq.places import PLACES
 from cosmiciq.signs import SIGNS, sun_sign
 
 MAX_PEOPLE = 24
@@ -47,6 +48,8 @@ TIMEZONES: tuple[tuple[str, str], ...] = (
 DEFAULT_TIMEZONE = "America/New_York"
 _STAR_KEY = re.compile(r"^[A-Z0-9]{2,8}-[A-F0-9]{6}$")
 _BIRTH = re.compile(r"^(?:\d{4}-|--)\d{2}-\d{2}$")
+_TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+_YEAR = re.compile(r"^(19|20)\d{2}$")
 
 
 class ChartError(ValueError):
@@ -136,18 +139,61 @@ def _clean_birthdate(value: object, sign: str) -> str:
     return value
 
 
-def new_person(name: str, relation: str, sign: str, birthdate: str = "") -> dict[str, str]:
+def clean_mode(value: object) -> str:
+    return "advanced" if value == "advanced" else "basic"
+
+
+def clean_advanced(data: object) -> dict[str, str]:
+    source = data if isinstance(data, dict) else {}
+    placement = source.get("placement")
+    if placement not in ("birth", "known"):
+        placement = ""
+    year = source.get("birth_year")
+    year_text = str(year).strip() if year not in (None, "") else ""
+    if not _YEAR.match(year_text) or not 1900 <= int(year_text) <= 2100:
+        year_text = ""
+    birth_time = source.get("birth_time")
+    if not isinstance(birth_time, str) or not _TIME.match(birth_time):
+        birth_time = ""
+    place = source.get("birth_place")
+    if not isinstance(place, str) or place not in PLACES:
+        place = ""
+    moon = source.get("moon_sign")
+    if not isinstance(moon, str) or moon not in SIGNS:
+        moon = ""
+    rising = source.get("rising_sign")
+    if not isinstance(rising, str) or rising not in SIGNS:
+        rising = ""
+    return {
+        "placement": placement,
+        "birth_year": year_text,
+        "birth_time": birth_time,
+        "birth_place": place,
+        "moon_sign": moon,
+        "rising_sign": rising,
+    }
+
+
+def new_person(
+    name: str,
+    relation: str,
+    sign: str,
+    birthdate: str = "",
+    **extra: object,
+) -> dict[str, str]:
     if relation not in RELATIONS:
         raise ChartError("Choose a relationship from the list.")
     if sign not in SIGNS:
         raise ChartError("Choose one of the twelve sun signs.")
-    return {
+    person = {
         "id": str(uuid.uuid4()),
         "name": clean_name(name),
         "relation": relation,
         "sign": sign,
         "birthdate": _clean_birthdate(birthdate, sign),
     }
+    person.update(clean_advanced(extra))
+    return person
 
 
 def new_profile(name: str, sign: str, birthdate: str, timezone_name: str) -> dict[str, Any]:
@@ -164,6 +210,8 @@ def new_profile(name: str, sign: str, birthdate: str, timezone_name: str) -> dic
         "sign": sign,
         "birthdate": _clean_birthdate(birthdate, sign),
         "timezone": coerce_timezone(timezone_name),
+        "mode": "basic",
+        **clean_advanced({}),
         "people": [],
         "created_at": now,
         "updated_at": now,
@@ -205,15 +253,15 @@ def normalize(data: object) -> dict[str, Any]:
         if not isinstance(person_id, str) or person_id in seen or len(person_id) > 80:
             person_id = str(uuid.uuid4())
         seen.add(person_id)
-        people.append(
-            {
-                "id": person_id,
-                "name": clean_name(item.get("name")),
-                "relation": relation,
-                "sign": person_sign,
-                "birthdate": _clean_birthdate(item.get("birthdate") or "", person_sign),
-            }
-        )
+        person = {
+            "id": person_id,
+            "name": clean_name(item.get("name")),
+            "relation": relation,
+            "sign": person_sign,
+            "birthdate": _clean_birthdate(item.get("birthdate") or "", person_sign),
+        }
+        person.update(clean_advanced(item))
+        people.append(person)
     created = data.get("created_at")
     if not isinstance(created, str) or len(created) > 40:
         created = datetime.now(timezone.utc).isoformat()
@@ -228,6 +276,8 @@ def normalize(data: object) -> dict[str, Any]:
         "sign": sign,
         "birthdate": _clean_birthdate(data.get("birthdate") or "", sign),
         "timezone": coerce_timezone(data.get("timezone")),
+        "mode": clean_mode(data.get("mode")),
+        **clean_advanced(data),
         "people": people,
         "created_at": created,
         "updated_at": updated,

@@ -4,11 +4,21 @@ from __future__ import annotations
 
 import calendar
 import json
+from datetime import datetime, time, timedelta
 from typing import Any, Callable
 
 import streamlit as st
 
-from cosmiciq.htmlbits import chips, constellation_svg, esc, meter, moon_svg
+from cosmiciq.astronomy import (
+    PHASE_CYCLE,
+    Light,
+    NatalLights,
+    natal_lights,
+    phase_snapshot,
+    rare_events,
+    upcoming_phases,
+)
+from cosmiciq.htmlbits import chips, constellation_svg, esc, event_svg, meter, moon_svg
 from cosmiciq.profile import (
     DEFAULT_TIMEZONE,
     MAX_CHART_BYTES,
@@ -24,12 +34,15 @@ from cosmiciq.profile import (
     parse_month_day,
     timezone_label,
 )
+from cosmiciq.places import search_places
 from cosmiciq.signs import MONTHS, SIGN_ORDER, cusp_neighbor, get_sign, sign_label, sun_sign
 from cosmiciq.sky import (
+    ELEMENT_MOON,
     Bond,
     bond_between,
     daily_reading,
     local_now,
+    natal_score,
     pretty_date,
     tomorrow,
 )
@@ -39,6 +52,7 @@ Commit = Callable[..., None]
 
 PAGES = {
     "today": "Tonight's Sky",
+    "moon": "Moon Phase",
     "circle": "Your Circle",
     "bonds": "Cosmic Bonds",
     "lookup": "Star Lookup",
@@ -310,6 +324,201 @@ def _upload(commit: Commit, *, replacing: bool) -> None:
     st.button(label, on_click=apply_upload, key="apply_upload" if not replacing else "apply_replace")
 
 
+def _advanced(profile: dict[str, Any]) -> bool:
+    return profile.get("mode") == "advanced"
+
+
+def _pretty_moment(when: datetime) -> str:
+    hour = when.hour % 12 or 12
+    suffix = "am" if when.hour < 12 else "pm"
+    return f"{pretty_date(when.date())} · {hour}:{when.minute:02d} {suffix}"
+
+
+def _birth_fields(prefix: str, preset: dict[str, Any] | None, *, allow_known: bool = True) -> None:
+    preset = preset or {}
+    mode_key = f"{prefix}_placement"
+    if allow_known:
+        if mode_key not in st.session_state:
+            st.session_state[mode_key] = preset.get("placement") or "birth"
+        choice = st.radio(
+            "Moon and rising",
+            ("birth", "known"),
+            format_func=lambda item: (
+                "Calculate from a birth moment" if item == "birth" else "I already know them"
+            ),
+            key=mode_key,
+        )
+    else:
+        st.session_state[mode_key] = "birth"
+        choice = "birth"
+    if choice == "known":
+        for label, field in (("Moon sign", "moon_sign"), ("Rising sign", "rising_sign")):
+            key = f"{prefix}_{field}"
+            kwargs: dict[str, Any] = {
+                "format_func": sign_label,
+                "placeholder": f"Choose a {label.lower()}",
+                "key": key,
+            }
+            if key not in st.session_state:
+                current = preset.get(field) or ""
+                kwargs["index"] = None if current not in SIGN_ORDER else SIGN_ORDER.index(current)
+            st.selectbox(label, list(SIGN_ORDER), **kwargs)
+        return
+    year_key = f"{prefix}_year"
+    year_kwargs: dict[str, Any] = {
+        "min_value": 1900,
+        "max_value": 2100,
+        "step": 1,
+        "key": year_key,
+        "placeholder": "Year",
+    }
+    if year_key not in st.session_state:
+        raw_year = str(preset.get("birth_year") or "")
+        year_kwargs["value"] = int(raw_year) if raw_year.isdigit() else None
+    st.number_input("Birth year", **year_kwargs)
+    unknown_key = f"{prefix}_unknown_time"
+    if unknown_key not in st.session_state:
+        st.session_state[unknown_key] = not bool(preset.get("birth_time"))
+    st.checkbox("I don't know the birth time", key=unknown_key)
+    if not st.session_state.get(unknown_key):
+        time_key = f"{prefix}_time"
+        if time_key not in st.session_state:
+            raw_time = str(preset.get("birth_time") or "")
+            if ":" in raw_time:
+                hour_text, minute_text = raw_time.split(":", 1)
+                st.session_state[time_key] = time(int(hour_text), int(minute_text))
+            else:
+                st.session_state[time_key] = time(12, 0)
+        st.time_input("Birth time", key=time_key, step=timedelta(minutes=1))
+    st.text_input("City", key=f"{prefix}_city_q", placeholder="Austin, Tokyo, Nairobi…")
+    include = str(preset.get("birth_place") or "")
+    matches = search_places(str(st.session_state.get(f"{prefix}_city_q") or ""), include=include)
+    ids = [place.id for place in matches]
+    labels = {place.id: place.label for place in matches}
+    place_key = f"{prefix}_place"
+    if place_key in st.session_state and st.session_state[place_key] not in ids:
+        st.session_state[place_key] = None
+    place_kwargs: dict[str, Any] = {
+        "format_func": lambda place_id: labels.get(place_id, place_id),
+        "key": place_key,
+        "placeholder": "Choose a city",
+    }
+    if place_key not in st.session_state:
+        place_kwargs["index"] = ids.index(include) if include in ids else None
+    if ids:
+        st.selectbox("Birthplace", ids, **place_kwargs)
+    else:
+        st.caption("No city matches yet. Try the city name, or a country.")
+    st.caption("A city center is close enough, except on a rising cusp, where a few minutes or a few miles can tip the sign.")
+
+
+def _advanced_from_state(prefix: str) -> dict[str, str]:
+    placement = st.session_state.get(f"{prefix}_placement") or "birth"
+    if placement not in ("birth", "known"):
+        placement = "birth"
+    year = st.session_state.get(f"{prefix}_year")
+    year_text = str(int(year)) if isinstance(year, int) else ""
+    clock = st.session_state.get(f"{prefix}_time")
+    birth_time = ""
+    if not st.session_state.get(f"{prefix}_unknown_time") and clock is not None:
+        birth_time = clock.strftime("%H:%M")
+    place = st.session_state.get(f"{prefix}_place") or ""
+    moon = st.session_state.get(f"{prefix}_moon_sign") or ""
+    rising = st.session_state.get(f"{prefix}_rising_sign") or ""
+    return {
+        "placement": placement,
+        "birth_year": year_text,
+        "birth_time": birth_time,
+        "birth_place": place if isinstance(place, str) else "",
+        "moon_sign": moon if placement == "known" and moon in SIGN_ORDER else "",
+        "rising_sign": rising if placement == "known" and rising in SIGN_ORDER else "",
+    }
+
+
+def _lights_for(record: dict[str, Any], zone: str) -> NatalLights:
+    month, day = parse_month_day(str(record.get("birthdate") or ""))
+    return natal_lights(
+        year=str(record.get("birth_year") or ""),
+        month=month,
+        day=day,
+        birth_time=str(record.get("birth_time") or ""),
+        place_id=str(record.get("birth_place") or ""),
+        fallback_zone=zone,
+        placement=str(record.get("placement") or ""),
+        moon_sign=str(record.get("moon_sign") or ""),
+        rising_sign=str(record.get("rising_sign") or ""),
+    )
+
+
+def _light_card(title: str, light: Light) -> str:
+    if not light.signs:
+        return f'<article class="card"><p class="eyebrow">{esc(title)}</p><p>{esc(light.note)}</p></article>'
+    names = []
+    for sign in light.signs:
+        record = get_sign(sign)
+        names.append(f"{record['glyph']}  {record['name']}")
+    portrait = ""
+    if len(light.signs) == 1:
+        portrait = f"<p>{esc(get_sign(light.signs[0])['portrait'])}</p>"
+    return (
+        f'<article class="card"><p class="eyebrow">{esc(title)}</p>'
+        f"<h3>{esc('  ·  '.join(names))}</h3>"
+        f"<p>{esc(light.note)}</p>{portrait}</article>"
+    )
+
+
+def _show_lights(sun: str, lights: NatalLights) -> None:
+    record = get_sign(sun)
+    sun_note = str(record["portrait"])
+    if lights.sun_sign and lights.sun_sign != sun:
+        calculated = get_sign(lights.sun_sign)
+        sun_note = (
+            f"Your chart keeps {record['name']}. At that birth moment the Sun was in {calculated['name']}. "
+            "Cusp years can land a day to either side of the calendar."
+        )
+    elif lights.sun_note:
+        sun_note = lights.sun_note
+    sun_card = (
+        f'<article class="card"><p class="eyebrow">Sun</p>'
+        f"<h3>{esc(record['glyph'])}  {esc(record['name'])}</h3><p>{esc(sun_note)}</p></article>"
+    )
+    st.markdown(
+        '<div class="trio">'
+        + sun_card
+        + _light_card("Moon", lights.moon)
+        + _light_card("Rising", lights.rising)
+        + "</div>",
+        unsafe_allow_html=True,
+    )
+
+
+def _meeting(kind: str, left: str | None, right: str | None, name: str) -> str:
+    if not left or not right:
+        return ""
+    yours = get_sign(left)
+    theirs = get_sign(right)
+    score = natal_score(left, right)
+    if yours["element"] == theirs["element"]:
+        return (
+            f"Your {kind} and {name}'s {kind} are both {yours['element']}, "
+            "so that layer already knows the steps."
+        )
+    if score >= 80:
+        return (
+            f"Your {kind} in {yours['name']} and {name}'s {kind} in {theirs['name']} "
+            "catch an easy current."
+        )
+    if score <= 64:
+        return (
+            f"Your {kind} in {yours['name']} and {name}'s {kind} in {theirs['name']} "
+            "ask for a translation. Different weather, still one sky."
+        )
+    return (
+        f"Your {kind} in {yours['name']} meets {name}'s {kind} in {theirs['name']} "
+        "in the middle of the weather."
+    )
+
+
 def shell(profile: dict[str, Any], commit: Commit, store: StarStore) -> None:
     record = get_sign(profile["sign"])
     if "nav" not in st.session_state:
@@ -347,11 +556,39 @@ def shell(profile: dict[str, Any], commit: Commit, store: StarStore) -> None:
             key="nav",
             label_visibility="collapsed",
         )
+        st.markdown('<p class="eyebrow">Chart</p>', unsafe_allow_html=True)
+        if st.session_state.get("mode_for") != profile["id"]:
+            st.session_state.chart_mode = profile.get("mode") or "basic"
+            st.session_state.mode_for = profile["id"]
+
+        def change_mode() -> None:
+            chosen = st.session_state.get("chart_mode") or "basic"
+            if chosen == (profile.get("mode") or "basic"):
+                return
+            updated = dict(profile)
+            updated["mode"] = chosen
+            updated["people"] = [dict(person) for person in profile["people"]]
+            commit(updated)
+
+        st.radio(
+            "Chart mode",
+            ("basic", "advanced"),
+            format_func=lambda key: "Basic" if key == "basic" else "Advanced",
+            key="chart_mode",
+            on_change=change_mode,
+            label_visibility="collapsed",
+        )
+        if _advanced(profile):
+            st.caption("Moon and rising are on.")
+        else:
+            st.caption("Basic is the default. Advanced adds moon and rising.")
         moment = local_now(profile["timezone"])
         st.caption(f"{pretty_date(moment.date())} · {timezone_label(profile['timezone'])}")
         st.caption("The page turns at midnight.")
     page = st.session_state.nav
-    if page == "circle":
+    if page == "moon":
+        moon_page(profile)
+    elif page == "circle":
         circle(profile, commit)
     elif page == "bonds":
         bonds(profile)
@@ -411,6 +648,11 @@ def tonight(profile: dict[str, Any]) -> None:
 """,
         unsafe_allow_html=True,
     )
+    if _advanced(profile):
+        st.markdown('<p class="eyebrow">Your three lights</p>', unsafe_allow_html=True)
+        _show_lights(profile["sign"], _lights_for(profile, profile["timezone"]))
+        st.caption("A birth moment, or signs you already know, can be saved on the Traveler page.")
+    st.button("Open the moon almanac", on_click=_go, args=("moon",), key="goto_moon")
     st.markdown(
         chips(
             [
@@ -494,6 +736,8 @@ def circle(profile: dict[str, Any], commit: Commit) -> None:
 """,
         unsafe_allow_html=True,
     )
+    if _advanced(profile):
+        st.caption("Advanced can also keep a moon sign and a rising sign for each person.")
     people = profile["people"]
     if not people:
         st.markdown(
@@ -514,12 +758,23 @@ def circle(profile: dict[str, Any], commit: Commit) -> None:
             month, day = parse_month_day(person["birthdate"])
             if month and day:
                 birth = f" · birthday {MONTHS[month - 1]} {day}"
+        extra = ""
+        if _advanced(profile):
+            lights = _lights_for(person, profile["timezone"])
+            bits = []
+            if lights.moon.signs:
+                bits.append("Moon " + ", ".join(str(get_sign(sign)["name"]) for sign in lights.moon.signs))
+            if lights.rising.signs:
+                bits.append("Rising " + ", ".join(str(get_sign(sign)["name"]) for sign in lights.rising.signs))
+            if bits:
+                extra = f"<p class='footnote'>{esc(' · '.join(bits))}</p>"
         st.markdown(
             f"""
 <div class="card">
   <p class="eyebrow">{esc(person["relation"])}</p>
   <h3>{esc(record["glyph"])}  {esc(person["name"])}</h3>
   <p>{esc(record["name"])} · {esc(record["element"])}{esc(birth)}</p>
+  {extra}
 </div>
 """,
             unsafe_allow_html=True,
@@ -600,6 +855,9 @@ def _person_form(
         sign=preset["sign"] if preset else "",
         prefer_birthday=bool(preset and preset.get("birthdate")) or preset is None,
     )
+    if _advanced(profile):
+        st.markdown('<p class="eyebrow">Moon and rising</p>', unsafe_allow_html=True)
+        _birth_fields(prefix, preset)
     error_key = f"{prefix}_error"
     if st.session_state.get(error_key):
         _banner(str(st.session_state[error_key]), "warn")
@@ -615,8 +873,20 @@ def _person_form(
             st.session_state[error_key] = error or "Choose a sign."
             return
         relation = st.session_state.get(relation_key) or "Friend"
+        extra: dict[str, str] = {}
+        if _advanced(profile):
+            extra = _advanced_from_state(prefix)
+        elif preset:
+            extra = {
+                "placement": preset.get("placement", ""),
+                "birth_year": preset.get("birth_year", ""),
+                "birth_time": preset.get("birth_time", ""),
+                "birth_place": preset.get("birth_place", ""),
+                "moon_sign": preset.get("moon_sign", ""),
+                "rising_sign": preset.get("rising_sign", ""),
+            }
         try:
-            person = new_person(name, relation, sign, birth)
+            person = new_person(name, relation, sign, birth, **extra)
         except ChartError as exc:
             st.session_state[error_key] = str(exc)
             return
@@ -663,11 +933,15 @@ def bonds(profile: dict[str, Any]) -> None:
         return
     today = local_now(profile["timezone"]).date()
     user = get_sign(profile["sign"])
-    reports = [
-        bond_between(profile["sign"], person["sign"], person["name"], person["relation"], today)
+    paired = [
+        (
+            person,
+            bond_between(profile["sign"], person["sign"], person["name"], person["relation"], today),
+        )
         for person in people
     ]
-    reports.sort(key=lambda item: item.today_score, reverse=True)
+    paired.sort(key=lambda item: item[1].today_score, reverse=True)
+    reports = [report for _person, report in paired]
     drawn = [
         (person["name"], str(get_sign(person["sign"])["glyph"]))
         for person in people[:8]
@@ -681,13 +955,37 @@ def bonds(profile: dict[str, Any]) -> None:
         words[report.today_word] = words.get(report.today_word, 0) + 1
     summary = ", ".join(f"{count} {word.lower()}" for word, count in words.items())
     st.caption(f"Today in the circle: {summary}.")
-    for report in reports:
-        _bond_card(report)
+    user_lights = _lights_for(profile, profile["timezone"]) if _advanced(profile) else None
+    for person, report in paired:
+        _bond_card(report, person, user_lights, profile["timezone"] if _advanced(profile) else "")
 
 
-def _bond_card(report: Bond) -> None:
+def _bond_card(
+    report: Bond,
+    person: dict[str, Any] | None = None,
+    user_lights: NatalLights | None = None,
+    zone: str = "",
+) -> None:
     record = get_sign(report.other_sign)
     axis = f"<p>{esc(report.axis_line)}</p>" if report.axis_line else ""
+    meetings = ""
+    if user_lights is not None and person is not None:
+        theirs = _lights_for(person, zone)
+        lines = [
+            _meeting(
+                "moon",
+                user_lights.moon.signs[0] if len(user_lights.moon.signs) == 1 else None,
+                theirs.moon.signs[0] if len(theirs.moon.signs) == 1 else None,
+                person["name"],
+            ),
+            _meeting(
+                "rising",
+                user_lights.rising.signs[0] if len(user_lights.rising.signs) == 1 else None,
+                theirs.rising.signs[0] if len(theirs.rising.signs) == 1 else None,
+                person["name"],
+            ),
+        ]
+        meetings = "".join(f"<p>{esc(line)}</p>" for line in lines if line)
     st.markdown(
         f"""
 <div class="card">
@@ -699,12 +997,105 @@ def _bond_card(report: Bond) -> None:
   <p>{esc(report.element_line)}</p>
   <p>{esc(report.modality_line)}</p>
   {axis}
+  {meetings}
   <p>{esc(report.today_line)}</p>
   <div class="callout"><strong>Try this · </strong>{esc(report.gesture)}</div>
 </div>
 """,
         unsafe_allow_html=True,
     )
+
+
+def moon_page(profile: dict[str, Any]) -> None:
+    moment = local_now(profile["timezone"])
+    sky = phase_snapshot(moment)
+    record = get_sign(sky.sign)
+    age_days = int(sky.age_days)
+    age_hours = int(round((sky.age_days - age_days) * 24))
+    lit = int(round(sky.illumination * 100))
+    distance = f"{sky.distance_km:,.0f} km"
+    pills = "".join(
+        f'<span class="{"on" if name == sky.name else ""}">{esc(name)}</span>'
+        for name in PHASE_CYCLE
+    )
+    element = str(get_sign(profile["sign"])["element"])
+    st.markdown(
+        f"""
+<p class="eyebrow">Moon phase</p>
+<h1>The moon, tonight and ahead</h1>
+<p class="lede">The same almanac in Basic and Advanced. This is the Moon in the sky right now, not the moon sign on a birth chart.</p>
+<div class="hero">
+  <div class="moon-large">{moon_svg(sky.fraction, sky.name, "phase-now")}</div>
+  <div>
+    <p class="eyebrow">{esc(_pretty_moment(moment))}</p>
+    <h1>{esc(sky.name)}</h1>
+    <p class="sign-line">{lit}% lit · {age_days} days {age_hours} hours old · {esc(distance)}</p>
+    <p>{esc(record["glyph"])}  The Moon is in {esc(record["name"])}, {sky.degree:.0f}° along.</p>
+  </div>
+</div>
+<div class="phase-path">{pills}</div>
+<div class="card">
+  <p class="eyebrow">What this phase holds</p>
+  <p class="reading">{esc(sky.story)}</p>
+  <p>{esc(sky.sign_line)}</p>
+  <p>{esc(ELEMENT_MOON[element])} With your {esc(get_sign(profile["sign"])["name"])} sun, that is the useful piece.</p>
+  <p class="footnote">The Moon is {esc(sky.distance_word)}. This phase began near {esc(_pretty_moment(sky.previous_at))} and gives way to {esc(sky.next_name)} around {esc(_pretty_moment(sky.next_at))}.</p>
+</div>
+""",
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        """
+<p class="eyebrow">What the future phases hold</p>
+<h2>The next turns of the moon</h2>
+<p>These are the coming new moons, quarters, and full moons in your sky time. The sentence under each one is the weather of that phase and the nights that follow it.</p>
+""",
+        unsafe_allow_html=True,
+    )
+    for index, mark in enumerate(upcoming_phases(moment, 6)):
+        st.markdown(
+            f"""
+<div class="card phase-card">
+  <div>{moon_svg(mark.fraction, mark.name, "ahead" + str(index))}</div>
+  <div>
+    <p class="eyebrow">{esc(_pretty_moment(mark.when))}</p>
+    <p class="event-title">{esc(mark.name)}</p>
+    <p>{esc(mark.holds)}</p>
+  </div>
+</div>
+""",
+            unsafe_allow_html=True,
+        )
+    events = rare_events(moment, days=540)
+    st.markdown(
+        """
+<div class="hairline"></div>
+<p class="eyebrow">Rare upcoming events</p>
+<h2>Uncommon moons</h2>
+<p>Supermoons, micromoons, blue moons, black moons, and eclipses through the next year and a half. Times are the moment of the full moon, the new moon, or the greatest eclipse, in your sky time. A solar eclipse is only dramatic on its path, and it needs a filter made for the Sun.</p>
+""",
+        unsafe_allow_html=True,
+    )
+    if not events:
+        st.markdown(
+            '<div class="card"><p>The next year and a half is quiet. Ordinary moons are still worth looking up for.</p></div>',
+            unsafe_allow_html=True,
+        )
+        return
+    for index, event in enumerate(events):
+        st.markdown(
+            f"""
+<div class="card event">
+  <div>{event_svg(event.kind, event.title, "rare" + str(index))}</div>
+  <div>
+    <p class="eyebrow">{esc(_pretty_moment(event.when))}</p>
+    <p class="event-title">{esc(event.title)}</p>
+    <p>{esc(event.body)}</p>
+  </div>
+</div>
+""",
+            unsafe_allow_html=True,
+        )
 
 
 def lookup(profile: dict[str, Any] | None) -> None:
@@ -716,12 +1107,44 @@ def lookup(profile: dict[str, Any] | None) -> None:
 """,
         unsafe_allow_html=True,
     )
+    advanced = bool(profile and _advanced(profile))
+    options = ("Birthday", "Sign", "Birth moment") if advanced else ("Birthday", "Sign")
+    if st.session_state.get("lookup_by") not in options:
+        st.session_state.lookup_by = "Birthday"
     mode = st.radio(
         "Look up by",
-        ("Birthday", "Sign"),
+        options,
         horizontal=True,
         key="lookup_by",
     )
+    if mode == "Birth moment":
+        st.caption("A year, a clock time, and a city open the moon sign and the rising sign. The sun sign here is the Sun's real place that moment.")
+        month, day = _month_day("born")
+        _birth_fields("born", None, allow_known=False)
+        fields = _advanced_from_state("born")
+        if not (month and day and fields["birth_year"]):
+            st.caption("Choose a year, a month, and a day.")
+            return
+        lights = natal_lights(
+            year=fields["birth_year"],
+            month=month,
+            day=day,
+            birth_time=fields["birth_time"],
+            place_id=fields["birth_place"],
+            fallback_zone=profile["timezone"] if profile else "America/New_York",
+            placement="birth",
+            moon_sign="",
+            rising_sign="",
+        )
+        if lights.sun_sign:
+            _show_lights(lights.sun_sign, lights)
+            _dossier(lights.sun_sign, profile)
+        else:
+            st.markdown(
+                f'<div class="card"><p>{esc(lights.moon.note)}</p><p>{esc(lights.rising.note)}</p></div>',
+                unsafe_allow_html=True,
+            )
+        return
     if mode == "Birthday":
         month, day = _month_day("lookup")
         if month and day:
@@ -853,6 +1276,24 @@ def traveler(profile: dict[str, Any], commit: Commit, store: StarStore) -> None:
     st.text_input("Cosmic name", key=name_key)
     sign_fields("traveler", birthdate=profile.get("birthdate") or "", sign=profile["sign"], prefer_birthday=bool(profile.get("birthdate")))
     _timezone_box("traveler", profile["timezone"])
+    if _advanced(profile):
+        st.markdown('<p class="eyebrow">Moon and rising</p>', unsafe_allow_html=True)
+        _birth_fields("traveler", profile)
+        chosen, birth, _error = sign_from_state("traveler")
+        month, day = parse_month_day(birth) if birth else (None, None)
+        fields = _advanced_from_state("traveler")
+        preview = natal_lights(
+            year=fields["birth_year"],
+            month=month,
+            day=day,
+            birth_time=fields["birth_time"],
+            place_id=fields["birth_place"],
+            fallback_zone=str(st.session_state.get("traveler_tz") or profile["timezone"]),
+            placement=fields["placement"],
+            moon_sign=fields["moon_sign"],
+            rising_sign=fields["rising_sign"],
+        )
+        _show_lights(chosen or profile["sign"], preview)
     if st.session_state.get("traveler_error"):
         _banner(str(st.session_state.traveler_error), "warn")
 
@@ -872,6 +1313,8 @@ def traveler(profile: dict[str, Any], commit: Commit, store: StarStore) -> None:
         updated["birthdate"] = birth
         updated["timezone"] = st.session_state.get("traveler_tz") or profile["timezone"]
         updated["people"] = list(profile["people"])
+        if _advanced(profile):
+            updated.update(_advanced_from_state("traveler"))
         st.session_state.traveler_error = None
         commit(updated)
 

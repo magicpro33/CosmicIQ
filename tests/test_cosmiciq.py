@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import calendar
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 
-from cosmiciq.htmlbits import chips, constellation_svg, moon_svg
+from cosmiciq.astronomy import natal_lights, rare_events, upcoming_phases
+from cosmiciq.htmlbits import chips, constellation_svg, event_svg, moon_svg
 from cosmiciq.profile import (
     ChartError,
     clean_name,
@@ -17,6 +19,7 @@ from cosmiciq.profile import (
     normalize,
     profile_from_storage,
 )
+from cosmiciq.places import search_places
 from cosmiciq.signs import SIGN_ORDER, cusp_neighbor, sun_sign
 from cosmiciq.sky import (
     bond_between,
@@ -219,3 +222,134 @@ def test_archive_roundtrip(tmp_path) -> None:
     assert store.get_by_star_key("NOPE-ABC123") is None
     assert store.delete(profile["id"])
     assert store.get_by_star_key(profile["star_key"]) is None
+
+
+def test_old_charts_stay_basic() -> None:
+    profile = new_profile("Nova", "leo", "", "America/New_York")
+    assert profile["mode"] == "basic"
+    assert profile["placement"] == ""
+    restored = normalize({"name": "Nova", "sign": "leo", "id": profile["id"], "star_key": profile["star_key"]})
+    assert restored["mode"] == "basic"
+    assert restored["moon_sign"] == ""
+    assert restored["people"] == []
+
+
+def test_advanced_chart_roundtrip() -> None:
+    profile = new_profile("Nova", "leo", "--08-04", "Pacific/Honolulu")
+    profile["mode"] = "advanced"
+    profile["placement"] = "birth"
+    profile["birth_year"] = "1961"
+    profile["birth_time"] = "19:24"
+    profile["birth_place"] = "honolulu"
+    profile["people"].append(
+        new_person(
+            "Jules",
+            "Friend",
+            "gemini",
+            "--05-30",
+            placement="known",
+            moon_sign="cancer",
+            rising_sign="libra",
+        )
+    )
+    restored = normalize(profile)
+    assert restored["mode"] == "advanced"
+    assert restored["birth_place"] == "honolulu"
+    assert restored["people"][0]["moon_sign"] == "cancer"
+    assert restored["people"][0]["rising_sign"] == "libra"
+    junk = dict(profile)
+    junk["birth_place"] = "not-a-city"
+    junk["moon_sign"] = "centaur"
+    cleaned = normalize(junk)
+    assert cleaned["birth_place"] == ""
+    assert cleaned["moon_sign"] == ""
+
+
+def test_honolulu_chart_is_leo_gemini_aquarius() -> None:
+    lights = natal_lights(
+        year="1961",
+        month=8,
+        day=4,
+        birth_time="19:24",
+        place_id="honolulu",
+        fallback_zone="Pacific/Honolulu",
+        placement="birth",
+        moon_sign="",
+        rising_sign="",
+    )
+    assert lights.sun_sign == "leo"
+    assert lights.moon.signs == ("gemini",)
+    assert lights.rising.signs == ("aquarius",)
+
+
+def test_missing_time_does_not_invent_a_rising_sign() -> None:
+    lights = natal_lights(
+        year="1990",
+        month=3,
+        day=21,
+        birth_time="",
+        place_id="austin",
+        fallback_zone="America/Chicago",
+        placement="birth",
+        moon_sign="",
+        rising_sign="",
+    )
+    assert lights.rising.signs == ()
+    assert "time" in lights.rising.note.lower()
+    assert lights.moon.signs
+
+
+def test_known_signs_are_kept_as_entered() -> None:
+    lights = natal_lights(
+        year="",
+        month=None,
+        day=None,
+        birth_time="",
+        place_id="",
+        fallback_zone="UTC",
+        placement="known",
+        moon_sign="pisces",
+        rising_sign="capricorn",
+    )
+    assert lights.moon.signs == ("pisces",)
+    assert lights.rising.signs == ("capricorn",)
+
+
+def test_upcoming_phases_are_in_order() -> None:
+    moment = datetime(2026, 12, 5, 21, tzinfo=ZoneInfo("America/New_York"))
+    marks = upcoming_phases(moment, 6)
+    assert [mark.name for mark in marks] == [
+        "New Moon",
+        "First Quarter",
+        "Full Moon",
+        "Last Quarter",
+        "New Moon",
+        "First Quarter",
+    ]
+    assert marks[0].when < marks[1].when < marks[2].when
+    assert all(mark.holds for mark in marks)
+
+
+def test_rare_events_include_known_eclipses_and_a_blue_moon() -> None:
+    start = datetime(2024, 1, 1, tzinfo=ZoneInfo("UTC"))
+    found = {(event.when.date(), event.kind) for event in rare_events(start, days=140)}
+    assert (date(2024, 4, 8), "solar-total") in found
+    blue = rare_events(datetime(2023, 7, 1, tzinfo=ZoneInfo("UTC")), days=80)
+    assert any(event.kind == "blue-moon" and event.when.date() == date(2023, 8, 31) for event in blue)
+    blood = rare_events(datetime(2025, 3, 1, tzinfo=ZoneInfo("UTC")), days=20)
+    assert any(event.kind == "blood-moon" for event in blood)
+
+
+def test_event_drawings_are_distinct_and_safe() -> None:
+    kinds = ("supermoon", "micromoon", "blue-moon", "black-moon", "blood-moon", "solar-total")
+    drawings = [event_svg(kind, kind, kind) for kind in kinds]
+    assert len(set(drawings)) == len(drawings)
+    nasty = event_svg("supermoon", '<script>alert("moon")</script>', "safe")
+    assert "<script>" not in nasty
+    assert "&lt;script&gt;" in nasty
+
+
+def test_city_search_finds_austin() -> None:
+    found = search_places("aust")
+    assert found
+    assert found[0].id == "austin"

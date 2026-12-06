@@ -1,2 +1,3 @@
 streamlit>=1.40
 pyarrow>=14
+ephem>=4.1

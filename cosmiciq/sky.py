@@ -6,17 +6,12 @@ date always receive the same page, and the page turns after midnight.
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from cosmiciq.profile import DEFAULT_TIMEZONE, coerce_timezone
 from cosmiciq.signs import SIGN_ORDER, get_sign
-
-SYNODIC = 29.530588853
-# New moon on 2000-01-06 18:14 UT.
-NEW_MOON_JD = 2451550.1
 
 ELEMENT_SCORE = {
     ("Fire", "Fire"): 86,
@@ -76,48 +71,16 @@ def local_now(timezone_name: str) -> datetime:
     return datetime.now(zone)
 
 
-def julian_day(day: date) -> float:
-    year = day.year
-    month = day.month
-    if month <= 2:
-        year -= 1
-        month += 12
-    century = year // 100
-    gregorian = 2 - century + century // 4
-    return (
-        math.floor(365.25 * (year + 4716))
-        + math.floor(30.6001 * (month + 1))
-        + day.day
-        + gregorian
-        - 1524.5
-    )
-
-
 def moon_phase(day: date) -> dict[str, float | str]:
-    age = (julian_day(day) - NEW_MOON_JD) % SYNODIC
-    fraction = age / SYNODIC
-    illumination = (1 - math.cos(2 * math.pi * fraction)) / 2
-    if fraction < 0.03 or fraction >= 0.97:
-        name = "New Moon"
-    elif fraction < 0.22:
-        name = "Waxing Crescent"
-    elif fraction < 0.28:
-        name = "First Quarter"
-    elif fraction < 0.47:
-        name = "Waxing Gibbous"
-    elif fraction < 0.53:
-        name = "Full Moon"
-    elif fraction < 0.72:
-        name = "Waning Gibbous"
-    elif fraction < 0.78:
-        name = "Last Quarter"
-    else:
-        name = "Waning Crescent"
+    """The moon at noon UTC on this calendar day, from the same almanac as the Moon Phase page."""
+    from cosmiciq.astronomy import phase_snapshot
+
+    snap = phase_snapshot(datetime(day.year, day.month, day.day, 12, tzinfo=timezone.utc))
     return {
-        "age": age,
-        "fraction": fraction,
-        "illumination": illumination,
-        "name": name,
+        "age": snap.age_days,
+        "fraction": snap.fraction,
+        "illumination": snap.illumination,
+        "name": snap.name,
     }
 
 

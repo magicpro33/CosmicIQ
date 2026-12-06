@@ -4,7 +4,9 @@ A pocket planetarium for one sun sign, the people in your circle, and a sky that
 
 Pick a birthday or a sign. CosmicIQ remembers you on this browser, reads tonight's sky for your sign, keeps friends and family on the chart, and shows how your signs meet. You can also look up any sign, or any birthday, without guessing.
 
-The readings are sun-sign weather: a friendly, original almanac for reflection. They are not medical, legal, or financial advice, and they are not a full natal chart.
+Basic is the default: the sun-sign sky you already know. Advanced, on the left with the menu, adds a moon sign and a rising sign from a birth year, time, and city, or from signs you already use. The Moon Phase page is in both modes. It shows the live phase, the phases still to come, and rare moons — supermoons, micromoons, blue moons, black moons, and eclipses — each with its own drawing.
+
+The readings are sun-sign weather, plus an astronomical almanac for the Moon. They are not medical, legal, or financial advice, and they are not a full natal chart. A solar eclipse needs a filter made for the Sun.
 
 ## Run it
 
@@ -17,7 +19,9 @@ streamlit run app.py
 
 ## What you can do
 
-- **Tonight's Sky** is the daily page for the sign on your chart: a reading, the moon, a lucky number, color, and hour, a one-minute ritual, and a peek at tomorrow. It stays the same until midnight in the timezone on your chart, then it rewrites itself.
+- **Tonight's Sky** is the daily page for the sign on your chart: a reading, the moon, a lucky number, color, and hour, a one-minute ritual, and a peek at tomorrow. It stays the same until midnight in the timezone on your chart, then it rewrites itself. In Advanced it also shows your sun, moon, and rising.
+- **Moon Phase** is the almanac: the phase in the sky now, what it holds, the next new moons and quarters and full moons, and rare events with a drawing for each.
+- **Basic / Advanced** sits under the menu. Basic is the default. Advanced asks for a birth moment on the Traveler page and on each person in the circle, and Star Lookup can open a birth moment too.
 - **Your Circle** is where you add friends and family, with a birthday or a sun sign, and where you can edit or release them.
 - **Cosmic Bonds** is the weather between you and each person in the circle. The natal tone stays put. The day's number drifts a little after midnight.
 - **Star Lookup** opens a sign by name, or by month and day.

@@ -73,9 +73,37 @@
             if (doc.scrollingElement) {
               doc.scrollingElement.scrollTo(0, 0);
             }
+            tuckSidebar();
           } catch (err) {
             /* the chart still changes; the reader can scroll */
           }
+        }
+
+        function tuckSidebar() {
+          function attempt(left) {
+            try {
+              if (window.parent.innerWidth > 800) {
+                return;
+              }
+              var doc = window.parent.document;
+              var wrap = doc.querySelector("[data-testid='stSidebarCollapseButton']");
+              var button = wrap ? wrap.querySelector("button") || wrap : null;
+              if (button) {
+                button.click();
+                return;
+              }
+            } catch (err) {
+              return;
+            }
+            if (left > 0) {
+              window.setTimeout(function () {
+                attempt(left - 1);
+              }, 150);
+            }
+          }
+          window.setTimeout(function () {
+            attempt(10);
+          }, 80);
         }
 
         window.addEventListener("message", function (event) {
