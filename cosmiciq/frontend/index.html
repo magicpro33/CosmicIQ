@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+  </head>
+  <body>
+    <script>
+      (function () {
+        var KEY = "cosmiciq.profile.v1";
+        var last = null;
+        var lastScroll = null;
+
+        function send(type, extra) {
+          var msg = { isStreamlitMessage: true, type: type };
+          if (extra) {
+            for (var name in extra) {
+              if (Object.prototype.hasOwnProperty.call(extra, name)) {
+                msg[name] = extra[name];
+              }
+            }
+          }
+          window.parent.postMessage(msg, "*");
+        }
+
+        function read() {
+          try {
+            return window.localStorage.getItem(KEY) || "";
+          } catch (err) {
+            return "";
+          }
+        }
+
+        function write(payload) {
+          try {
+            if (!payload) {
+              window.localStorage.removeItem(KEY);
+            } else {
+              window.localStorage.setItem(KEY, payload);
+            }
+          } catch (err) {
+            /* storage can be blocked; the server archive still tries */
+          }
+          return read();
+        }
+
+        function publish(stored) {
+          if (last === stored) {
+            return;
+          }
+          last = stored;
+          send("streamlit:setComponentValue", {
+            value: stored,
+            dataType: "json",
+          });
+        }
+
+        function scrollParent(token) {
+          var key = token == null ? "" : String(token);
+          if (lastScroll === null) {
+            lastScroll = key;
+            return;
+          }
+          if (lastScroll === key) {
+            return;
+          }
+          lastScroll = key;
+          try {
+            var doc = window.parent.document;
+            var nodes = doc.querySelectorAll("section.main, [data-testid='stMain']");
+            for (var i = 0; i < nodes.length; i++) {
+              nodes[i].scrollTo(0, 0);
+            }
+            if (doc.scrollingElement) {
+              doc.scrollingElement.scrollTo(0, 0);
+            }
+          } catch (err) {
+            /* the chart still changes; the reader can scroll */
+          }
+        }
+
+        window.addEventListener("message", function (event) {
+          var data = event.data || {};
+          if (data.type !== "streamlit:render") {
+            return;
+          }
+          var args = data.args || {};
+          var stored = args.write ? write(args.payload || "") : read();
+          publish(stored);
+          scrollParent(args.scrollToken || "");
+          send("streamlit:setFrameHeight", { height: 0 });
+        });
+
+        send("streamlit:componentReady", { apiVersion: 1 });
+      })();
+    </script>
+  </body>
+</html>

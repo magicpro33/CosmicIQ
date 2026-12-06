@@ -1,0 +1,221 @@
+"""Sky math, charts, and the little bits of markup that must stay safe."""
+
+from __future__ import annotations
+
+import calendar
+from datetime import date, timedelta
+
+import pytest
+
+from cosmiciq.htmlbits import chips, constellation_svg, moon_svg
+from cosmiciq.profile import (
+    ChartError,
+    clean_name,
+    make_star_key,
+    new_person,
+    new_profile,
+    normalize,
+    profile_from_storage,
+)
+from cosmiciq.signs import SIGN_ORDER, cusp_neighbor, sun_sign
+from cosmiciq.sky import (
+    bond_between,
+    daily_reading,
+    moon_phase,
+    natal_score,
+)
+from cosmiciq.store import StarStore
+
+
+def test_every_day_has_one_sign() -> None:
+    for year in (2024, 2025):
+        seen = {sign: 0 for sign in SIGN_ORDER}
+        day = date(year, 1, 1)
+        while day.year == year:
+            sign = sun_sign(day.month, day.day)
+            assert sign in SIGN_ORDER
+            seen[sign] += 1
+            day += timedelta(days=1)
+        assert all(count >= 29 for count in seen.values())
+
+
+@pytest.mark.parametrize(
+    ("month", "day", "sign"),
+    [
+        (1, 1, "capricorn"),
+        (1, 19, "capricorn"),
+        (1, 20, "aquarius"),
+        (2, 18, "aquarius"),
+        (2, 19, "pisces"),
+        (2, 29, "pisces"),
+        (3, 20, "pisces"),
+        (3, 21, "aries"),
+        (4, 19, "aries"),
+        (4, 20, "taurus"),
+        (5, 20, "taurus"),
+        (5, 21, "gemini"),
+        (6, 20, "gemini"),
+        (6, 21, "cancer"),
+        (7, 22, "cancer"),
+        (7, 23, "leo"),
+        (8, 22, "leo"),
+        (8, 23, "virgo"),
+        (9, 22, "virgo"),
+        (9, 23, "libra"),
+        (10, 22, "libra"),
+        (10, 23, "scorpio"),
+        (11, 21, "scorpio"),
+        (11, 22, "sagittarius"),
+        (12, 21, "sagittarius"),
+        (12, 22, "capricorn"),
+        (12, 31, "capricorn"),
+    ],
+)
+def test_sign_boundaries(month: int, day: int, sign: str) -> None:
+    assert sun_sign(month, day) == sign
+
+
+def test_impossible_days_are_refused() -> None:
+    with pytest.raises(ValueError):
+        sun_sign(2, 30)
+    with pytest.raises(ValueError):
+        sun_sign(4, 31)
+    with pytest.raises(ValueError):
+        sun_sign(13, 1)
+
+
+def test_cusps_name_the_neighbor() -> None:
+    assert cusp_neighbor(1, 19) == "aquarius"
+    assert cusp_neighbor(1, 20) == "capricorn"
+    assert cusp_neighbor(3, 20) == "aries"
+    assert cusp_neighbor(3, 21) == "pisces"
+    assert cusp_neighbor(7, 4) is None
+    assert cusp_neighbor(1, 1) is None
+
+
+def test_leap_day_is_pisces_and_non_leap_february_still_maps() -> None:
+    assert calendar.monthrange(2025, 2)[1] == 28
+    assert sun_sign(2, 28) == "pisces"
+
+
+def test_daily_reading_holds_still_then_turns() -> None:
+    today = date(2026, 12, 5)
+    for sign in SIGN_ORDER:
+        first = daily_reading(sign, today)
+        assert first == daily_reading(sign, today)
+        assert first.paragraph
+        assert 1 <= first.lucky_number <= 99
+        nxt = daily_reading(sign, today + timedelta(days=1))
+        assert nxt.paragraph != first.paragraph
+        assert "{" not in first.paragraph
+
+
+def test_bonds_cover_every_pair_and_relation() -> None:
+    relations = (
+        "Partner",
+        "Crush",
+        "Friend",
+        "Best friend",
+        "Family",
+        "Parent",
+        "Sibling",
+        "Child",
+        "Coworker",
+        "Roommate",
+    )
+    day = date(2026, 12, 5)
+    for left in SIGN_ORDER:
+        for right in SIGN_ORDER:
+            for relation in relations:
+                bond = bond_between(left, right, "Jules {star}", relation, day)
+                assert 36 <= bond.today_score <= 96
+                assert bond.today_line
+                assert bond.gesture
+                assert "{name}" not in bond.today_line
+                assert "Jules {star}" in bond.today_line or "Jules {star}" in bond.modality_line
+                assert "You keeps" not in bond.modality_line
+                assert "You starts" not in bond.modality_line
+                assert "You rewrites" not in bond.modality_line
+                assert "each keeps" not in bond.modality_line
+                assert "each starts" not in bond.modality_line
+                assert "each rewrites" not in bond.modality_line
+
+
+def test_familiar_pairs_score_the_way_the_sky_usually_does() -> None:
+    assert natal_score("aries", "libra") == 74
+    assert natal_score("leo", "aquarius") == 74
+    assert natal_score("aries", "leo") > natal_score("aries", "cancer")
+    assert natal_score("taurus", "virgo") > natal_score("taurus", "leo")
+    same = bond_between("leo", "leo", "Nova", "Friend", date(2026, 1, 1))
+    later = bond_between("leo", "leo", "Nova", "Friend", date(2026, 1, 2))
+    assert same.natal_score == later.natal_score
+    assert abs(same.today_score - same.natal_score) <= 5
+
+
+def test_reference_moons() -> None:
+    new_moon = moon_phase(date(2000, 1, 6))
+    full_moon = moon_phase(date(2000, 1, 21))
+    assert float(new_moon["illumination"]) < 0.08
+    assert float(full_moon["illumination"]) > 0.9
+    assert "New" in str(new_moon["name"]) or float(new_moon["fraction"]) < 0.05 or float(new_moon["fraction"]) > 0.95
+
+
+def test_moon_drawing_changes_with_phase() -> None:
+    new = moon_svg(0.0, "New Moon", "a")
+    full = moon_svg(0.5, "Full Moon", "b")
+    assert new != full
+    assert "New Moon" in new
+    assert "<script" not in new
+
+
+def test_names_cannot_break_the_markup() -> None:
+    nasty = '<script>alert("sky")</script>'
+    rendered = chips([("Name", nasty)]) + constellation_svg("Nova", "♌", [(nasty, "♐")])
+    assert "<script>" not in rendered
+    assert "&lt;script&gt;" in rendered
+
+
+def test_chart_roundtrip_keeps_a_cusp_choice() -> None:
+    profile = new_profile("Nova", "cancer", "--07-22", "America/New_York")
+    # July 22 is the Cancer edge, but the traveler says they are Cancer. Keep it.
+    assert sun_sign(7, 22) == "cancer"
+    profile["people"].append(new_person("Jules", "Friend", "sagittarius", ""))
+    restored = normalize(profile)
+    assert restored["sign"] == "cancer"
+    assert restored["people"][0]["name"] == "Jules"
+    assert restored["star_key"] == make_star_key("Nova", profile["id"])
+    again, warning = profile_from_storage(profile)
+    assert warning is None
+    assert again is not None
+    assert again["timezone"] == "America/New_York"
+
+
+def test_bad_charts_are_refused_politely() -> None:
+    with pytest.raises(ChartError):
+        clean_name("   ")
+    with pytest.raises(ChartError):
+        new_profile("Nova", "not-a-sign", "", "America/New_York")
+    profile = new_profile("Nova", "leo", "", "Not/AZone")
+    assert profile["timezone"] == "America/New_York"
+    profile["people"] = [new_person(f"Person {index}", "Friend", "aries") for index in range(25)]
+    with pytest.raises(ChartError):
+        normalize(profile)
+    empty, warning = profile_from_storage("")
+    assert empty is None and warning is None
+    broken, warning = profile_from_storage("{")
+    assert broken is None
+    assert warning
+
+
+def test_archive_roundtrip(tmp_path) -> None:
+    store = StarStore(tmp_path / "sky" / "cosmiciq.db")
+    assert store.available
+    profile = new_profile("Amir", "scorpio", "--11-05", "America/Chicago")
+    profile["people"].append(new_person("Sam", "Sibling", "pisces", "--03-01"))
+    assert store.upsert(profile)
+    found = store.get_by_star_key(profile["star_key"])
+    assert found is not None
+    assert found["people"][0]["sign"] == "pisces"
+    assert store.get_by_star_key("NOPE-ABC123") is None
+    assert store.delete(profile["id"])
+    assert store.get_by_star_key(profile["star_key"]) is None

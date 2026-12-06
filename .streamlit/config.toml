@@ -1,0 +1,20 @@
+[theme]
+base = "dark"
+primaryColor = "#E8C872"
+backgroundColor = "#070B18"
+secondaryBackgroundColor = "#141C36"
+textColor = "#F8E7B0"
+linkColor = "#FFE7A8"
+borderColor = "#C6A15A"
+baseFontSize = 18
+baseFontWeight = 500
+baseRadius = "1rem"
+font = "Nunito:https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&display=swap"
+headingFont = "Cinzel:https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&display=swap"
+headingFontWeights = 700
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false

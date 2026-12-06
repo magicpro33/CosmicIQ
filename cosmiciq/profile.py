@@ -1,0 +1,264 @@
+"""Traveler charts: names, signs, circles, and the checks that keep them kind."""
+
+from __future__ import annotations
+
+import json
+import re
+import uuid
+from datetime import datetime, timezone
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from cosmiciq.signs import SIGNS, sun_sign
+
+MAX_PEOPLE = 24
+MAX_NAME = 40
+MAX_CHART_BYTES = 200_000
+
+RELATIONS: tuple[str, ...] = (
+    "Partner",
+    "Crush",
+    "Friend",
+    "Best friend",
+    "Family",
+    "Parent",
+    "Sibling",
+    "Child",
+    "Coworker",
+    "Roommate",
+)
+
+TIMEZONES: tuple[tuple[str, str], ...] = (
+    ("America/New_York", "Eastern Time"),
+    ("America/Chicago", "Central Time"),
+    ("America/Denver", "Mountain Time"),
+    ("America/Phoenix", "Arizona Time"),
+    ("America/Los_Angeles", "Pacific Time"),
+    ("America/Anchorage", "Alaska Time"),
+    ("Pacific/Honolulu", "Hawaii Time"),
+    ("UTC", "UTC"),
+    ("Europe/London", "London"),
+    ("Europe/Paris", "Central Europe"),
+    ("Asia/Kolkata", "India"),
+    ("Asia/Tokyo", "Japan"),
+    ("Australia/Sydney", "Sydney"),
+)
+
+DEFAULT_TIMEZONE = "America/New_York"
+_STAR_KEY = re.compile(r"^[A-Z0-9]{2,8}-[A-F0-9]{6}$")
+_BIRTH = re.compile(r"^(?:\d{4}-|--)\d{2}-\d{2}$")
+
+
+class ChartError(ValueError):
+    """A chart the sky cannot keep, with a message safe to show a traveler."""
+
+
+def clean_name(value: object) -> str:
+    if not isinstance(value, str):
+        raise ChartError("A name needs to be words.")
+    name = " ".join(value.split())
+    if not name or len(name) > MAX_NAME:
+        raise ChartError(f"Use a name between 1 and {MAX_NAME} characters.")
+    if not any(character.isalnum() for character in name):
+        raise ChartError("Give the stars at least one letter or number to hold onto.")
+    return name
+
+
+def make_star_key(name: str, profile_id: str) -> str:
+    letters = "".join(
+        character for character in name.upper() if character.isascii() and character.isalnum()
+    )
+    prefix = letters[:4]
+    if len(prefix) < 2:
+        prefix = "STAR"
+    suffix = profile_id.replace("-", "")[:6].upper()
+    return f"{prefix}-{suffix}"
+
+
+def clean_star_key(value: object) -> str:
+    if not isinstance(value, str):
+        raise ChartError("A star key looks like NOVA-A1B2C3.")
+    key = value.strip().upper().replace(" ", "")
+    if not _STAR_KEY.match(key):
+        raise ChartError("A star key looks like NOVA-A1B2C3.")
+    return key
+
+
+def coerce_timezone(value: object) -> str:
+    if isinstance(value, str):
+        try:
+            ZoneInfo(value)
+            return value
+        except Exception:
+            return DEFAULT_TIMEZONE
+    return DEFAULT_TIMEZONE
+
+
+def timezone_label(value: str) -> str:
+    for zone, label in TIMEZONES:
+        if zone == value:
+            return label
+    return value.replace("_", " ")
+
+
+def parse_month_day(birthdate: str) -> tuple[int | None, int | None]:
+    if not birthdate:
+        return None, None
+    try:
+        if birthdate.startswith("--"):
+            month_text, day_text = birthdate[2:].split("-")
+        else:
+            _year, month_text, day_text = birthdate.split("-")
+        return int(month_text), int(day_text)
+    except ValueError:
+        return None, None
+
+
+def birthdate_string(month: int, day: int) -> str:
+    sun_sign(month, day)
+    return f"--{month:02d}-{day:02d}"
+
+
+def _clean_birthdate(value: object, sign: str) -> str:
+    if value in (None, ""):
+        return ""
+    if not isinstance(value, str) or not _BIRTH.match(value):
+        raise ChartError("A birthday needs a real month and day.")
+    month, day = parse_month_day(value)
+    if month is None or day is None:
+        raise ChartError("A birthday needs a real month and day.")
+    try:
+        sun_sign(month, day)
+    except ValueError as exc:
+        raise ChartError(str(exc)) from exc
+    # The chosen sign wins. Cusp days, and people who know their sign, stay as written.
+    _ = sign
+    return value
+
+
+def new_person(name: str, relation: str, sign: str, birthdate: str = "") -> dict[str, str]:
+    if relation not in RELATIONS:
+        raise ChartError("Choose a relationship from the list.")
+    if sign not in SIGNS:
+        raise ChartError("Choose one of the twelve sun signs.")
+    return {
+        "id": str(uuid.uuid4()),
+        "name": clean_name(name),
+        "relation": relation,
+        "sign": sign,
+        "birthdate": _clean_birthdate(birthdate, sign),
+    }
+
+
+def new_profile(name: str, sign: str, birthdate: str, timezone_name: str) -> dict[str, Any]:
+    if sign not in SIGNS:
+        raise ChartError("Choose one of the twelve sun signs.")
+    cleaned = clean_name(name)
+    profile_id = str(uuid.uuid4())
+    now = datetime.now(timezone.utc).isoformat()
+    return {
+        "v": 1,
+        "id": profile_id,
+        "star_key": make_star_key(cleaned, profile_id),
+        "name": cleaned,
+        "sign": sign,
+        "birthdate": _clean_birthdate(birthdate, sign),
+        "timezone": coerce_timezone(timezone_name),
+        "people": [],
+        "created_at": now,
+        "updated_at": now,
+    }
+
+
+def normalize(data: object) -> dict[str, Any]:
+    if not isinstance(data, dict):
+        raise ChartError("That file is not a CosmicIQ chart.")
+    sign = data.get("sign")
+    if not isinstance(sign, str) or sign not in SIGNS:
+        raise ChartError("The chart needs one of the twelve sun signs.")
+    name = clean_name(data.get("name"))
+    profile_id = data.get("id")
+    if not isinstance(profile_id, str) or len(profile_id) < 8 or len(profile_id) > 80:
+        profile_id = str(uuid.uuid4())
+    star_key = data.get("star_key")
+    try:
+        star_key = clean_star_key(star_key)
+    except ChartError:
+        star_key = make_star_key(name, profile_id)
+    people_raw = data.get("people") or []
+    if not isinstance(people_raw, list):
+        raise ChartError("The circle in that chart could not be read.")
+    if len(people_raw) > MAX_PEOPLE:
+        raise ChartError(f"A circle can hold up to {MAX_PEOPLE} people.")
+    people: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for item in people_raw:
+        if not isinstance(item, dict):
+            raise ChartError("Someone in the circle was not written clearly.")
+        person_sign = item.get("sign")
+        if not isinstance(person_sign, str) or person_sign not in SIGNS:
+            raise ChartError("Everyone in the circle needs a sun sign.")
+        relation = item.get("relation")
+        if relation not in RELATIONS:
+            relation = "Friend"
+        person_id = item.get("id")
+        if not isinstance(person_id, str) or person_id in seen or len(person_id) > 80:
+            person_id = str(uuid.uuid4())
+        seen.add(person_id)
+        people.append(
+            {
+                "id": person_id,
+                "name": clean_name(item.get("name")),
+                "relation": relation,
+                "sign": person_sign,
+                "birthdate": _clean_birthdate(item.get("birthdate") or "", person_sign),
+            }
+        )
+    created = data.get("created_at")
+    if not isinstance(created, str) or len(created) > 40:
+        created = datetime.now(timezone.utc).isoformat()
+    updated = data.get("updated_at")
+    if not isinstance(updated, str) or len(updated) > 40:
+        updated = created
+    return {
+        "v": 1,
+        "id": profile_id,
+        "star_key": star_key,
+        "name": name,
+        "sign": sign,
+        "birthdate": _clean_birthdate(data.get("birthdate") or "", sign),
+        "timezone": coerce_timezone(data.get("timezone")),
+        "people": people,
+        "created_at": created,
+        "updated_at": updated,
+    }
+
+
+def dumps_profile(profile: dict[str, Any]) -> str:
+    encoded = json.dumps(profile, ensure_ascii=False, separators=(",", ":"))
+    if len(encoded.encode("utf-8")) > MAX_CHART_BYTES:
+        raise ChartError("That chart is too large to keep.")
+    return encoded
+
+
+def profile_from_storage(raw: object) -> tuple[dict[str, Any] | None, str | None]:
+    """Read a browser or file payload. Empty storage returns no profile and no warning."""
+    if raw is None:
+        return None, None
+    if raw == "":
+        return None, None
+    try:
+        if isinstance(raw, str):
+            if len(raw.encode("utf-8")) > MAX_CHART_BYTES:
+                raise ChartError("The saved chart was too large, so this is a fresh start.")
+            data = json.loads(raw)
+        elif isinstance(raw, dict):
+            data = raw
+        else:
+            raise ChartError("The saved chart could not be read, so this is a fresh start.")
+        return normalize(data), None
+    except (ChartError, json.JSONDecodeError, UnicodeError) as exc:
+        message = str(exc) if isinstance(exc, ChartError) else (
+            "The saved chart could not be read, so this is a fresh start."
+        )
+        return None, message
