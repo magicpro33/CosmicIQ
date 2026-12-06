@@ -605,18 +605,6 @@ def shell(profile: dict[str, Any], commit: Commit, store: StarStore) -> None:
         tonight(profile)
 
 
-def _greeting(hour: int) -> str:
-    if hour < 5:
-        return "Still up with the stars"
-    if hour < 12:
-        return "Good morning"
-    if hour < 17:
-        return "Good afternoon"
-    if hour < 21:
-        return "Good evening"
-    return "Good night"
-
-
 def tonight(profile: dict[str, Any]) -> None:
     if st.session_state.pop("just_joined", False):
         _banner(f"The chart has your name on it, {profile['name']}. Your sky is ready.")
@@ -631,7 +619,6 @@ def tonight(profile: dict[str, Any]) -> None:
 <div class="hero">
   <div class="hero-glyph floaty">{esc(record["glyph"])}</div>
   <div>
-    <p class="eyebrow">{esc(_greeting(moment.hour))}</p>
     <h1>{esc(profile["name"])}</h1>
     <p class="sign-line">{esc(record["name"])} · {esc(record["element"])} {esc(str(record["modality"]).lower())} · ruled by {esc(record["ruler"])}</p>
     <p class="footnote">{esc(pretty_date(today))} · {esc(timezone_label(profile["timezone"]))} · {esc(reading.moon_name)}</p>
@@ -720,10 +707,6 @@ def tonight(profile: dict[str, Any]) -> None:
 """,
             unsafe_allow_html=True,
         )
-    st.markdown(
-        '<p class="footnote">This page holds still until midnight in your sky time, then it rewrites itself. Sun-sign weather, for wonder. You steer the ship.</p>',
-        unsafe_allow_html=True,
-    )
 
 
 def _birthday_phrase(name: str, relation: str, days: int) -> str:
@@ -780,7 +763,7 @@ def _birthdays_on_home(profile: dict[str, Any], today: date) -> None:
         st.markdown(
             '<div class="banner"><p class="eyebrow">Birthday watch</p>'
             + "".join(blocks)
-            + "<p class='footnote'>This reminder starts five days before the day, and it stays through the birthday.</p></div>",
+            + "</div>",
             unsafe_allow_html=True,
         )
         birthday_bell(notices)
@@ -1138,8 +1121,6 @@ def moon_page(profile: dict[str, Any]) -> None:
     st.markdown(
         f"""
 <p class="eyebrow">Moon phase</p>
-<h1>The moon, tonight and ahead</h1>
-<p class="lede">The same almanac in Basic and Advanced. This is the Moon in the sky right now, not the moon sign on a birth chart.</p>
 <div class="hero">
   <div class="moon-large">{moon_svg(sky.fraction, sky.name, "phase-now")}</div>
   <div>
@@ -1219,7 +1200,6 @@ def lookup(profile: dict[str, Any] | None) -> None:
         """
 <p class="eyebrow">Star lookup</p>
 <h1>Ask the sky by sign or birthday</h1>
-<p class="lede">The twelve tropical sun signs, with today's weather for whichever one you point at.</p>
 """,
         unsafe_allow_html=True,
     )
