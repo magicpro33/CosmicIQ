@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+  </head>
+  <body>
+    <script>
+      (function () {
+        var sent = false;
+
+        function send(type, extra) {
+          var msg = { isStreamlitMessage: true, type: type };
+          if (extra) {
+            for (var name in extra) {
+              if (Object.prototype.hasOwnProperty.call(extra, name)) {
+                msg[name] = extra[name];
+              }
+            }
+          }
+          window.parent.postMessage(msg, "*");
+        }
+
+        function openSky(gate) {
+          var stage = gate.closest(".sky-stage");
+          if (!stage || stage.getAttribute("data-bursting") === "1") {
+            return;
+          }
+          stage.setAttribute("data-bursting", "1");
+          stage.classList.add("burst");
+          if (sent) {
+            return;
+          }
+          sent = true;
+          var wait = 880;
+          try {
+            if (window.parent.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+              wait = 160;
+            }
+          } catch (err) {
+            wait = 880;
+          }
+          window.setTimeout(function () {
+            send("streamlit:setComponentValue", { value: true, dataType: "json" });
+          }, wait);
+        }
+
+        function onClick(event) {
+          var node = event.target;
+          if (!node || !node.closest) {
+            return;
+          }
+          var gate = node.closest(".sky-gate");
+          if (!gate) {
+            return;
+          }
+          event.preventDefault();
+          openSky(gate);
+        }
+
+        var bound = false;
+
+        function listen() {
+          if (bound) {
+            return;
+          }
+          var doc;
+          try {
+            doc = window.parent.document;
+          } catch (err) {
+            return;
+          }
+          bound = true;
+          doc.addEventListener("click", onClick, true);
+        }
+
+        listen();
+        window.addEventListener("message", function (event) {
+          var data = event.data || {};
+          if (data.type === "streamlit:render") {
+            listen();
+            send("streamlit:setFrameHeight", { height: 0 });
+          }
+        });
+        send("streamlit:componentReady", { apiVersion: 1 });
+      })();
+    </script>
+  </body>
+</html>

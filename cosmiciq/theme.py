@@ -294,6 +294,157 @@ a, a:visited {
   animation: pulse 3.6s ease-in-out infinite;
 }
 
+.sky-stage {
+  display: grid;
+  place-items: center;
+  min-height: 420px;
+  margin: 0.4rem auto 1rem;
+}
+button.sky-gate {
+  appearance: none;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: #F8E7B0 !important;
+  width: min(100%, 420px);
+  padding: 0.2rem 0 0.4rem;
+  cursor: pointer;
+  border-radius: 0 !important;
+  font-family: Nunito, "Trebuchet MS", sans-serif;
+}
+button.sky-gate:focus-visible {
+  outline: 2px solid #E8C872;
+  outline-offset: 6px;
+  border-radius: 24px !important;
+}
+.sky-wheel {
+  width: 320px;
+  height: 320px;
+  margin: 0 auto;
+  position: relative;
+  display: block;
+}
+.sky-wheel::before,
+.sky-wheel::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+}
+.sky-wheel::before {
+  inset: 18px;
+  border: 1px dashed rgba(232, 200, 114, 0.6);
+  animation: spin 28s linear infinite;
+}
+.sky-wheel::after {
+  inset: 54px;
+  border: 1px solid rgba(232, 200, 114, 0.28);
+  border-top-color: #FFF1C4;
+  animation: spin 14s linear infinite;
+}
+.sky-ring { position: absolute; inset: 0; animation: spin 22s linear infinite; }
+.sky-sign {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 2.2rem;
+  height: 2.2rem;
+  margin: -1.1rem 0 0 -1.1rem;
+  display: grid;
+  place-items: center;
+  font-size: 1.55rem;
+  color: #F8E7B0;
+  text-shadow: 0 0 12px rgba(246, 227, 164, 0.45);
+  transform: rotate(calc(var(--i) * 30deg)) translateY(-132px) rotate(calc(var(--i) * -30deg));
+}
+.sky-sign b {
+  display: block;
+  font-weight: 500;
+  animation: spin 22s linear infinite reverse;
+}
+.sky-sign.you {
+  color: #FFF6D4;
+  font-size: 1.9rem;
+  text-shadow: 0 0 16px rgba(246, 227, 164, 0.95);
+}
+.sky-core {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 2.4rem;
+  color: #FFF6D4;
+  text-shadow: 0 0 18px rgba(246, 227, 164, 0.85);
+  animation: pulse 3.6s ease-in-out infinite;
+}
+.sky-hint {
+  display: block;
+  margin-top: 0.85rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #E7D7A1;
+}
+.sky-shock,
+.sky-burst { pointer-events: none; }
+.sky-shock {
+  position: absolute;
+  width: 36px;
+  height: 36px;
+  left: 50%;
+  top: 42%;
+  margin: -18px 0 0 -18px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 241, 196, 0.95);
+  box-shadow: 0 0 24px rgba(246, 227, 164, 0.45);
+  opacity: 0;
+}
+.sky-burst {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: 0;
+  height: 0;
+}
+.sky-burst i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 3px;
+  height: 78px;
+  margin-left: -1.5px;
+  border-radius: 999px;
+  background: linear-gradient(to top, rgba(255, 241, 196, 0), #fff6d4 45%, #fff);
+  opacity: 0;
+  transform-origin: 50% 100%;
+  transform: rotate(calc(var(--r) * 22.5deg));
+}
+.sky-stage.burst .sky-burst i {
+  animation: ray 0.9s ease-out forwards;
+  animation-delay: calc(var(--r) * 14ms);
+}
+.sky-stage.burst .sky-shock { animation: shock 0.95s ease-out forwards; }
+.sky-stage.burst .sky-wheel { animation: sky-fold 0.8s ease-in forwards; }
+.sky-stage.burst .sky-hint { opacity: 0; transition: opacity 0.25s ease; }
+@keyframes ray {
+  0% { opacity: 0; transform: rotate(calc(var(--r) * 22.5deg)) scaleY(0.2); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(calc(var(--r) * 22.5deg)) translateY(-170px) scaleY(1.35); }
+}
+@keyframes shock {
+  0% { opacity: 1; transform: scale(0.25); }
+  100% { opacity: 0; transform: scale(9); }
+}
+@keyframes sky-fold {
+  to { transform: scale(1.4) rotate(18deg); opacity: 0; filter: blur(1px); }
+}
+.sky-arrive { animation: sky-in 0.75s ease both; }
+.trio.sky-arrive { animation-delay: 0.12s; }
+@keyframes sky-in {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: none; }
+}
+
 .hero {
   display: grid;
   grid-template-columns: auto 1fr auto;
@@ -636,6 +787,12 @@ footer, footer a { color: #C6B07A !important; }
   .hero { justify-items: center; text-align: center; }
   .hero-glyph { font-size: 3.4rem; }
   .orbit { width: 230px; height: 230px; }
+  .sky-wheel { width: 250px; height: 250px; }
+  .sky-sign {
+    font-size: 1.25rem;
+    transform: rotate(calc(var(--i) * 30deg)) translateY(-102px) rotate(calc(var(--i) * -30deg));
+  }
+  .sky-stage { min-height: 340px; }
   .ring span { transform: rotate(calc(var(--i) * 30deg)) translateY(-96px) rotate(calc(var(--i) * -30deg)); }
 }
 @media (prefers-reduced-motion: reduce) {

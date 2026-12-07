@@ -10,6 +10,10 @@ _VAULT = components.declare_component(
     "cosmiciq_memory",
     path=str(Path(__file__).resolve().parent / "frontend"),
 )
+_SKY = components.declare_component(
+    "cosmiciq_sky",
+    path=str(Path(__file__).resolve().parent / "skyfront"),
+)
 
 
 def memory_vault(*, payload: str, write: bool, scroll_token: str = "") -> str | dict | None:
@@ -26,6 +30,11 @@ def memory_vault(*, payload: str, write: bool, scroll_token: str = "") -> str | 
     if value is None or isinstance(value, (str, dict)):
         return value
     return None
+
+
+def sky_latch() -> bool:
+    """True after the traveler taps the sign ring."""
+    return _SKY(key="sky_latch", default=False, tab_index=-1) is True
 
 
 def birthday_bell(notices: list[dict[str, str]]) -> None:

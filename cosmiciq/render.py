@@ -20,7 +20,7 @@ from cosmiciq.astronomy import (
 )
 from cosmiciq.horizon import month_view, year_line, year_tiles
 from cosmiciq.htmlbits import brand_logo, chips, constellation_svg, esc, event_svg, meter, moon_svg
-from cosmiciq.memory import birthday_bell
+from cosmiciq.memory import birthday_bell, sky_latch
 from cosmiciq.profile import (
     DEFAULT_TIMEZONE,
     MAX_CHART_BYTES,
@@ -72,6 +72,30 @@ def _banner(text: str, kind: str = "") -> None:
 
 def _go(page: str) -> None:
     st.session_state.nav = page
+
+
+def sky_wheel(sign: str) -> str:
+    """A tappable ring of the twelve signs. The traveler's sign is marked."""
+    spans = []
+    for index, key in enumerate(SIGN_ORDER):
+        you = " you" if key == sign else ""
+        spans.append(
+            f'<span class="sky-sign{you}" style="--i:{index}"><b>{esc(get_sign(key)["glyph"])}</b></span>'
+        )
+    rays = "".join(f'<i style="--r:{index}"></i>' for index in range(16))
+    core = esc(get_sign(sign)["glyph"])
+    return (
+        '<div class="sky-stage">'
+        '<button type="button" class="sky-gate" aria-label="Open tonight\'s sky">'
+        '<span class="sky-shock" aria-hidden="true"></span>'
+        f'<span class="sky-burst" aria-hidden="true">{rays}</span>'
+        '<span class="sky-wheel" aria-hidden="true">'
+        f'<span class="sky-ring">{"".join(spans)}</span>'
+        f'<span class="sky-core">{core}</span>'
+        "</span>"
+        '<span class="sky-hint">Tap the sky</span>'
+        "</button></div>"
+    )
 
 
 def zodiac_ring() -> str:
@@ -590,6 +614,9 @@ def shell(profile: dict[str, Any], commit: Commit, store: StarStore) -> None:
         st.caption(f"{pretty_date(moment.date())} · {timezone_label(profile['timezone'])}")
         st.caption("The page turns at midnight.")
     page = st.session_state.nav
+    if page != "today":
+        st.session_state.pop("sky_open", None)
+        st.session_state.pop("sky_latch", None)
     if page == "horizon":
         horizon_page(profile)
     elif page == "moon":
@@ -711,9 +738,15 @@ def tonight(profile: dict[str, Any]) -> None:
     moment = local_now(profile["timezone"])
     today = moment.date()
     reading = daily_reading(profile["sign"], today)
+    if st.session_state.get("sky_open") is not True:
+        st.markdown(sky_wheel(profile["sign"]), unsafe_allow_html=True)
+        if sky_latch():
+            st.session_state.sky_open = True
+            st.rerun()
+        return
     st.markdown(
         f"""
-<div class="hero">
+<div class="hero sky-arrive">
   <div class="hero-glyph floaty">{esc(record["glyph"])}</div>
   <div>
     <h1>{esc(profile["name"])}</h1>
@@ -723,13 +756,13 @@ def tonight(profile: dict[str, Any]) -> None:
   <div>{moon_svg(reading.moon_fraction, reading.moon_name, "tonight")}</div>
 </div>
 <div class="hairline"></div>
-<div class="card">
+<div class="card sky-arrive">
   <p class="eyebrow">Tonight's reading</p>
   <p class="reading">{esc(reading.paragraph)}</p>
   <p class="footnote">{esc(reading.moon_note)}</p>
   <blockquote class="affirm">{esc(reading.affirmation)}</blockquote>
 </div>
-<div class="trio">
+<div class="trio sky-arrive">
   <article class="card"><p class="eyebrow">Heart</p><p>{esc(reading.love)}</p></article>
   <article class="card"><p class="eyebrow">Craft</p><p>{esc(reading.craft)}</p></article>
   <article class="card"><p class="eyebrow">Spirit</p><p>{esc(reading.spirit)}</p></article>

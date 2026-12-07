@@ -413,6 +413,20 @@ def test_birthday_watch_starts_five_days_out_and_wraps_the_year() -> None:
     assert rows[1]["days"] > REMINDER_DAYS
 
 
+def test_sky_wheel_holds_every_sign() -> None:
+    from cosmiciq.render import sky_wheel
+    from cosmiciq.signs import get_sign
+
+    markup = sky_wheel("leo")
+    assert markup.count("sky-sign") == 12
+    assert 'class="sky-sign you"' in markup
+    assert "Tap the sky" in markup
+    assert "<script" not in markup
+    assert "<button" in markup
+    for key in SIGN_ORDER:
+        assert get_sign(key)["glyph"] in markup
+
+
 def test_logo_links_home() -> None:
     markup = brand_logo()
     assert f'href="{HOME_URL}"' in markup
