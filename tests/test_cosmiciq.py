@@ -422,27 +422,29 @@ def test_sky_wheel_holds_every_sign() -> None:
     assert "sky-sign you" not in welcome
     assert "<button" not in welcome
     markup = sky_wheel("leo")
-    assert markup.count("sky-sign") == 12
-    assert 'class="sky-sign you"' in markup
+    assert 'class="sky-chart"' in markup
+    assert 'data-sign="leo"' in markup
     assert "Tap the sky" in markup
     assert "<script" not in markup
     assert "<button" in markup
+    assert "star-map-back" not in markup
     for key in SIGN_ORDER:
         assert get_sign(key)["glyph"] in markup
 
 
 def test_star_map_follows_the_chart() -> None:
-    from cosmiciq.htmlbits import star_map_backdrop
+    from cosmiciq.htmlbits import star_map
     from cosmiciq.signs import get_sign
 
-    leo = star_map_backdrop("leo")
-    aries = star_map_backdrop("aries")
-    assert 'class="star-map-back"' in leo
+    leo = star_map("leo")
+    aries = star_map("aries")
+    assert 'class="star-map"' in leo
+    assert "star-map-back" not in leo
     assert 'data-sign="leo"' in leo
     assert "<script" not in leo
     assert get_sign("leo")["glyph"] in leo
     assert leo != aries
-    marked = star_map_backdrop("leo", moon="cancer", rising="sagittarius")
+    marked = star_map("leo", moon="cancer", rising="sagittarius")
     assert "star-map-moon" in marked
     assert "star-map-sun" in marked
     assert marked != leo

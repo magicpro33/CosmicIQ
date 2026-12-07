@@ -86,7 +86,7 @@ html, body, [data-testid="stAppViewContainer"], .stApp {
 }
 
 [data-testid="stSidebar"] {
-  background: #070B18 !important;
+  background: rgba(7, 11, 24, 0.92) !important;
   border-right: 1px solid rgba(232, 200, 114, 0.28);
   z-index: 3;
 }
@@ -128,28 +128,6 @@ a, a:visited {
 [data-testid="stMarkdown"]:has(.cosmos) {
   margin: 0;
   height: 0;
-}
-
-.star-map-back {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  display: grid;
-  place-items: center;
-  pointer-events: none;
-  opacity: 0.72;
-}
-.star-map {
-  width: min(108vh, 980px);
-  height: auto;
-}
-[data-testid="stMarkdown"]:has(.star-map-back) {
-  margin: 0;
-  height: 0;
-  overflow: visible;
-}
-section.main:has(.star-map-back) .card {
-  background: linear-gradient(180deg, rgba(20, 30, 62, 0.58), rgba(10, 16, 36, 0.5));
 }
 
 .stars {
@@ -391,6 +369,28 @@ button.sky-gate:focus-visible {
   text-shadow: 0 0 18px rgba(246, 227, 164, 0.85);
   animation: pulse 3.6s ease-in-out infinite;
 }
+.sky-chart {
+  display: block;
+  width: 320px;
+  height: 320px;
+  margin: 0 auto;
+}
+.sky-chart .star-map {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  display: block;
+}
+.map-spin,
+.map-stars,
+.map-glyphs,
+.map-core {
+  transform-box: view-box;
+  transform-origin: center;
+}
+.map-spin { animation: spin 36s linear infinite; }
+.map-stars { animation: spin 54s linear infinite reverse; }
+.map-core { animation: pulse 3.6s ease-in-out infinite; }
 .sky-hint {
   display: block;
   margin-top: 0.85rem;
@@ -439,7 +439,10 @@ button.sky-gate:focus-visible {
   animation-delay: calc(var(--r) * 14ms);
 }
 .sky-stage.burst .sky-shock { animation: shock 0.95s ease-out forwards; }
-.sky-stage.burst .sky-wheel { animation: sky-fold 0.8s ease-in forwards; }
+.sky-stage.burst .map-spin { animation: map-unwind 0.95s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+.sky-stage.burst .map-stars { animation: map-unwind-stars 0.95s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+.sky-stage.burst .map-glyphs { animation: map-glyphs-open 0.85s ease-in forwards; }
+.sky-stage.burst .map-core { animation: map-glyphs-open 0.7s ease-in forwards; }
 .sky-stage.burst .sky-hint { opacity: 0; transition: opacity 0.25s ease; }
 @keyframes ray {
   0% { opacity: 0; transform: rotate(calc(var(--r) * 22.5deg)) scaleY(0.2); }
@@ -452,6 +455,19 @@ button.sky-gate:focus-visible {
 }
 @keyframes sky-fold {
   to { transform: scale(1.4) rotate(18deg); opacity: 0; filter: blur(1px); }
+}
+@keyframes map-unwind {
+  0% { transform: rotate(0deg) scale(1); opacity: 1; }
+  55% { transform: rotate(70deg) scale(1.12); opacity: 1; }
+  100% { transform: rotate(210deg) scale(1.85); opacity: 0; }
+}
+@keyframes map-unwind-stars {
+  0% { transform: rotate(0deg) scale(1); opacity: 1; }
+  100% { transform: rotate(-240deg) scale(2.15); opacity: 0; }
+}
+@keyframes map-glyphs-open {
+  0% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1.8) rotate(24deg); opacity: 0; }
 }
 .sky-arrive { animation: sky-in 0.75s ease both; }
 .trio.sky-arrive { animation-delay: 0.12s; }
@@ -803,6 +819,7 @@ footer, footer a { color: #C6B07A !important; }
   .hero-glyph { font-size: 3.4rem; }
   .orbit { width: 230px; height: 230px; }
   .sky-wheel { width: 250px; height: 250px; }
+  .sky-chart { width: 250px; height: 250px; }
   .sky-sign {
     font-size: 1.25rem;
     transform: rotate(calc(var(--i) * 30deg)) translateY(-102px) rotate(calc(var(--i) * -30deg));

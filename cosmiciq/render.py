@@ -27,7 +27,7 @@ from cosmiciq.htmlbits import (
     event_svg,
     meter,
     moon_svg,
-    star_map_backdrop,
+    star_map,
 )
 from cosmiciq.memory import birthday_bell, sky_latch
 from cosmiciq.profile import (
@@ -100,15 +100,13 @@ def sign_ring(*, sign: str | None = None) -> str:
     )
 
 
-def sky_wheel(sign: str) -> str:
-    """A tappable ring of the twelve signs. The traveler's sign is marked."""
-    rays = "".join(f'<i style="--r:{index}"></i>' for index in range(16))
+def sky_wheel(sign: str, *, moon: str = "", rising: str = "") -> str:
+    """The traveler's chart, turning until they tap it open."""
     return (
         '<div class="sky-stage">'
         '<button type="button" class="sky-gate" aria-label="Open tonight\'s sky">'
         '<span class="sky-shock" aria-hidden="true"></span>'
-        f'<span class="sky-burst" aria-hidden="true">{rays}</span>'
-        f"{sign_ring(sign=sign)}"
+        f'<span class="sky-chart">{star_map(sign, moon=moon, rising=rising)}</span>'
         '<span class="sky-hint">Tap the sky</span>'
         "</button></div>"
     )
@@ -733,10 +731,7 @@ def horizon_page(profile: dict[str, Any]) -> None:
     )
 
 
-def _show_star_map(record: dict[str, Any], zone: str) -> None:
-    sign = str(record.get("sign") or "")
-    if sign not in SIGN_ORDER:
-        return
+def _chart_marks(record: dict[str, Any], zone: str) -> tuple[str, str]:
     moon = str(record.get("moon_sign") or "")
     rising = str(record.get("rising_sign") or "")
     lights = _lights_for(record, zone)
@@ -744,11 +739,10 @@ def _show_star_map(record: dict[str, Any], zone: str) -> None:
         moon = str(lights.moon.signs[0])
     if not rising and lights.rising.signs:
         rising = str(lights.rising.signs[0])
-    st.markdown(star_map_backdrop(sign, moon=moon, rising=rising), unsafe_allow_html=True)
+    return moon, rising
 
 
 def tonight(profile: dict[str, Any]) -> None:
-    _show_star_map(profile, profile["timezone"])
     if st.session_state.pop("just_joined", False):
         _banner(f"The chart has your name on it, {profile['name']}. Your sky is ready.")
     record = get_sign(profile["sign"])
@@ -756,7 +750,8 @@ def tonight(profile: dict[str, Any]) -> None:
     today = moment.date()
     reading = daily_reading(profile["sign"], today)
     if st.session_state.get("sky_open") is not True:
-        st.markdown(sky_wheel(profile["sign"]), unsafe_allow_html=True)
+        moon, rising = _chart_marks(profile, profile["timezone"])
+        st.markdown(sky_wheel(profile["sign"], moon=moon, rising=rising), unsafe_allow_html=True)
         if sky_latch():
             st.session_state.sky_open = True
             st.rerun()
@@ -926,7 +921,6 @@ def _toggle_seat(person_id: str) -> None:
 
 
 def _member_breakdown(profile: dict[str, Any], person: dict[str, Any], commit: Commit) -> None:
-    _show_star_map(person, profile["timezone"])
     record = get_sign(person["sign"])
     month, day = parse_month_day(person.get("birthdate") or "")
     birthday = ""
