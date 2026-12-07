@@ -66,7 +66,6 @@ if not st.session_state.get("hydrated"):
         st.rerun()
     if profile:
         store.upsert(profile)
-        st.session_state.show_welcome_back = True
 
 
 def commit(profile: dict | None, *, erase_id: str | None = None) -> None:

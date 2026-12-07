@@ -732,8 +732,6 @@ def horizon_page(profile: dict[str, Any]) -> None:
 def tonight(profile: dict[str, Any]) -> None:
     if st.session_state.pop("just_joined", False):
         _banner(f"The chart has your name on it, {profile['name']}. Your sky is ready.")
-    elif st.session_state.pop("show_welcome_back", False):
-        _banner(f"Welcome back, {profile['name']}. The sky kept your place.")
     record = get_sign(profile["sign"])
     moment = local_now(profile["timezone"])
     today = moment.date()
