@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import html
 import math
+import random
 from pathlib import Path
 
 HOME_URL = "https://aiupscalellc.netlify.app/donate"
@@ -89,6 +90,104 @@ def chips(items: list[tuple[str, str]]) -> str:
             f"<span>{esc(label)}</span><strong>{esc(value)}</strong></div>"
         )
     return f'<div class="chip-row">{"".join(blocks)}</div>'
+
+
+def star_map_backdrop(sign: str, *, moon: str = "", rising: str = "") -> str:
+    """A gold natal wheel for one chart, drawn to sit behind a page."""
+    from cosmiciq.signs import SIGN_ORDER, get_sign
+
+    if sign not in SIGN_ORDER:
+        sign = SIGN_ORDER[0]
+    sun_index = SIGN_ORDER.index(sign)
+    anchor = rising if rising in SIGN_ORDER else sign
+    anchor_index = SIGN_ORDER.index(anchor)
+    moon_index = SIGN_ORDER.index(moon) if moon in SIGN_ORDER else None
+
+    def place(index: int) -> float:
+        """Degrees clockwise from east. The anchor sign rests on the left."""
+        return 180 + (index - anchor_index) * 30
+
+    def point(degrees: float, radius: float) -> tuple[float, float]:
+        radians = math.radians(degrees)
+        return 320 + math.cos(radians) * radius, 320 + math.sin(radians) * radius
+
+    parts = [
+        '<div class="star-map-back" aria-hidden="true">',
+        f'<svg class="star-map" viewBox="0 0 640 640" data-sign="{esc(sign)}">',
+        '<circle cx="320" cy="320" r="300" fill="rgba(8, 12, 28, 0.2)"/>',
+        '<g fill="none" stroke="#E8C872">',
+        '<circle cx="320" cy="320" r="292" stroke-opacity="0.55"/>',
+        '<circle cx="320" cy="320" r="248" stroke-opacity="0.45"/>',
+        '<circle cx="320" cy="320" r="168" stroke-opacity="0.35"/>',
+        '<circle cx="320" cy="320" r="48" stroke-opacity="0.75"/>',
+    ]
+    for degree in range(0, 360, 6):
+        outer = 292 if degree % 30 == 0 else 286
+        inner = 248 if degree % 30 == 0 else 276
+        x1, y1 = point(degree, inner)
+        x2, y2 = point(degree, outer)
+        weight = "1.4" if degree % 30 == 0 else "0.6"
+        parts.append(
+            f'<line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}" '
+            f'stroke-width="{weight}" stroke-opacity="0.7"/>'
+        )
+    parts.append("</g>")
+    for index, key in enumerate(SIGN_ORDER):
+        start = place(index)
+        x0, y0 = point(start, 248)
+        x1, y1 = point(start + 30, 248)
+        fill = "rgba(246, 227, 164, 0.22)" if key == sign else "rgba(246, 227, 164, 0.04)"
+        if index % 2 and key != sign:
+            fill = "rgba(246, 227, 164, 0.08)"
+        parts.append(
+            f'<path d="M 320 320 L {x0:.1f} {y0:.1f} A 248 248 0 0 1 {x1:.1f} {y1:.1f} Z" '
+            f'fill="{fill}" stroke="rgba(232, 200, 114, 0.28)" stroke-width="1"/>'
+        )
+        gx, gy = point(start + 15, 270)
+        glyph = esc(get_sign(key)["glyph"])
+        weight = "700" if key == sign else "500"
+        size = "22" if key == sign else "16"
+        parts.append(
+            f'<text x="{gx:.1f}" y="{gy:.1f}" text-anchor="middle" dominant-baseline="middle" '
+            f'fill="#FFF6D4" font-size="{size}" font-weight="{weight}" '
+            f'font-family="Cinzel, Palatino, serif">{glyph}</text>'
+        )
+    horizon_x, horizon_y = point(180, 292)
+    parts.append(
+        f'<line x1="{horizon_x:.1f}" y1="{horizon_y:.1f}" x2="320" y2="320" '
+        'stroke="#FFF1C4" stroke-width="1.6" stroke-opacity="0.85"/>'
+    )
+    sun_x, sun_y = point(place(sun_index) + 15, 208)
+    parts.append(
+        f'<circle class="star-map-sun" cx="{sun_x:.1f}" cy="{sun_y:.1f}" r="7" '
+        'fill="#FFF1C4" stroke="#C6A15A" stroke-width="1"/>'
+    )
+    if moon_index is not None:
+        moon_x, moon_y = point(place(moon_index) + 15, 188)
+        parts.append(
+            f'<circle class="star-map-moon" cx="{moon_x:.1f}" cy="{moon_y:.1f}" r="5.5" '
+            'fill="none" stroke="#F3D48A" stroke-width="1.4"/>'
+        )
+    rng = random.Random(f"{sign}|{moon}|{rising}")
+    stars: list[tuple[float, float]] = []
+    for _ in range(18):
+        angle = rng.random() * math.tau
+        distance = 24 + rng.random() * 120
+        stars.append((320 + math.cos(angle) * distance, 320 + math.sin(angle) * distance))
+    for start, end in zip(stars, stars[1:]):
+        parts.append(
+            f'<line x1="{start[0]:.1f}" y1="{start[1]:.1f}" x2="{end[0]:.1f}" y2="{end[1]:.1f}" '
+            'stroke="#F6E3A4" stroke-width="0.7" stroke-opacity="0.45"/>'
+        )
+    for x, y in stars:
+        parts.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="1.5" fill="#FFF8E4"/>')
+    core = esc(get_sign(sign)["glyph"])
+    parts.append(
+        f'<text x="320" y="328" text-anchor="middle" fill="#FFF6D4" font-size="28" '
+        f'font-family="Cinzel, Palatino, serif">{core}</text>'
+        "</svg></div>"
+    )
+    return "".join(parts)
 
 
 def constellation_svg(

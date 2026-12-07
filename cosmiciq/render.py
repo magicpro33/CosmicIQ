@@ -19,7 +19,16 @@ from cosmiciq.astronomy import (
     upcoming_phases,
 )
 from cosmiciq.horizon import month_view, year_line, year_tiles
-from cosmiciq.htmlbits import brand_logo, chips, constellation_svg, esc, event_svg, meter, moon_svg
+from cosmiciq.htmlbits import (
+    brand_logo,
+    chips,
+    constellation_svg,
+    esc,
+    event_svg,
+    meter,
+    moon_svg,
+    star_map_backdrop,
+)
 from cosmiciq.memory import birthday_bell, sky_latch
 from cosmiciq.profile import (
     DEFAULT_TIMEZONE,
@@ -724,7 +733,22 @@ def horizon_page(profile: dict[str, Any]) -> None:
     )
 
 
+def _show_star_map(record: dict[str, Any], zone: str) -> None:
+    sign = str(record.get("sign") or "")
+    if sign not in SIGN_ORDER:
+        return
+    moon = str(record.get("moon_sign") or "")
+    rising = str(record.get("rising_sign") or "")
+    lights = _lights_for(record, zone)
+    if not moon and lights.moon.signs:
+        moon = str(lights.moon.signs[0])
+    if not rising and lights.rising.signs:
+        rising = str(lights.rising.signs[0])
+    st.markdown(star_map_backdrop(sign, moon=moon, rising=rising), unsafe_allow_html=True)
+
+
 def tonight(profile: dict[str, Any]) -> None:
+    _show_star_map(profile, profile["timezone"])
     if st.session_state.pop("just_joined", False):
         _banner(f"The chart has your name on it, {profile['name']}. Your sky is ready.")
     record = get_sign(profile["sign"])
@@ -902,6 +926,7 @@ def _toggle_seat(person_id: str) -> None:
 
 
 def _member_breakdown(profile: dict[str, Any], person: dict[str, Any], commit: Commit) -> None:
+    _show_star_map(person, profile["timezone"])
     record = get_sign(person["sign"])
     month, day = parse_month_day(person.get("birthdate") or "")
     birthday = ""
@@ -1015,10 +1040,7 @@ def circle(profile: dict[str, Any], commit: Commit) -> None:
             unsafe_allow_html=True,
         )
         return
-    st.markdown(
-        '<p class="eyebrow">The circle</p><p>Tap a star for the sign breakdown. The list stays small so a long circle still fits.</p>',
-        unsafe_allow_html=True,
-    )
+    st.markdown('<p class="eyebrow">The circle</p>', unsafe_allow_html=True)
     open_id = st.session_state.get("circle_open")
     if open_id and all(person["id"] != open_id for person in people):
         open_id = None

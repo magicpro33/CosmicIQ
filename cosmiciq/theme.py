@@ -86,7 +86,7 @@ html, body, [data-testid="stAppViewContainer"], .stApp {
 }
 
 [data-testid="stSidebar"] {
-  background: rgba(7, 11, 24, 0.92) !important;
+  background: #070B18 !important;
   border-right: 1px solid rgba(232, 200, 114, 0.28);
   z-index: 3;
 }
@@ -128,6 +128,28 @@ a, a:visited {
 [data-testid="stMarkdown"]:has(.cosmos) {
   margin: 0;
   height: 0;
+}
+
+.star-map-back {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  opacity: 0.72;
+}
+.star-map {
+  width: min(108vh, 980px);
+  height: auto;
+}
+[data-testid="stMarkdown"]:has(.star-map-back) {
+  margin: 0;
+  height: 0;
+  overflow: visible;
+}
+section.main:has(.star-map-back) .card {
+  background: linear-gradient(180deg, rgba(20, 30, 62, 0.58), rgba(10, 16, 36, 0.5));
 }
 
 .stars {

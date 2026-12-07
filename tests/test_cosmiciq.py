@@ -431,6 +431,23 @@ def test_sky_wheel_holds_every_sign() -> None:
         assert get_sign(key)["glyph"] in markup
 
 
+def test_star_map_follows_the_chart() -> None:
+    from cosmiciq.htmlbits import star_map_backdrop
+    from cosmiciq.signs import get_sign
+
+    leo = star_map_backdrop("leo")
+    aries = star_map_backdrop("aries")
+    assert 'class="star-map-back"' in leo
+    assert 'data-sign="leo"' in leo
+    assert "<script" not in leo
+    assert get_sign("leo")["glyph"] in leo
+    assert leo != aries
+    marked = star_map_backdrop("leo", moon="cancer", rising="sagittarius")
+    assert "star-map-moon" in marked
+    assert "star-map-sun" in marked
+    assert marked != leo
+
+
 def test_logo_links_home() -> None:
     markup = brand_logo()
     assert f'href="{HOME_URL}"' in markup
