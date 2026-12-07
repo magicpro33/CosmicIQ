@@ -414,9 +414,13 @@ def test_birthday_watch_starts_five_days_out_and_wraps_the_year() -> None:
 
 
 def test_sky_wheel_holds_every_sign() -> None:
-    from cosmiciq.render import sky_wheel
+    from cosmiciq.render import sign_ring, sky_wheel
     from cosmiciq.signs import get_sign
 
+    welcome = sign_ring()
+    assert welcome.count("sky-sign") == 12
+    assert "sky-sign you" not in welcome
+    assert "<button" not in welcome
     markup = sky_wheel("leo")
     assert markup.count("sky-sign") == 12
     assert 'class="sky-sign you"' in markup

@@ -74,38 +74,34 @@ def _go(page: str) -> None:
     st.session_state.nav = page
 
 
-def sky_wheel(sign: str) -> str:
-    """A tappable ring of the twelve signs. The traveler's sign is marked."""
+def sign_ring(*, sign: str | None = None) -> str:
+    """The twelve signs turning in a circle. Pass a sign to mark it in the center."""
     spans = []
     for index, key in enumerate(SIGN_ORDER):
-        you = " you" if key == sign else ""
+        you = " you" if sign and key == sign else ""
         spans.append(
             f'<span class="sky-sign{you}" style="--i:{index}"><b>{esc(get_sign(key)["glyph"])}</b></span>'
         )
+    core = esc(get_sign(sign)["glyph"]) if sign else "✦"
+    return (
+        '<span class="sky-wheel" aria-hidden="true">'
+        f'<span class="sky-ring">{"".join(spans)}</span>'
+        f'<span class="sky-core">{core}</span>'
+        "</span>"
+    )
+
+
+def sky_wheel(sign: str) -> str:
+    """A tappable ring of the twelve signs. The traveler's sign is marked."""
     rays = "".join(f'<i style="--r:{index}"></i>' for index in range(16))
-    core = esc(get_sign(sign)["glyph"])
     return (
         '<div class="sky-stage">'
         '<button type="button" class="sky-gate" aria-label="Open tonight\'s sky">'
         '<span class="sky-shock" aria-hidden="true"></span>'
         f'<span class="sky-burst" aria-hidden="true">{rays}</span>'
-        '<span class="sky-wheel" aria-hidden="true">'
-        f'<span class="sky-ring">{"".join(spans)}</span>'
-        f'<span class="sky-core">{core}</span>'
-        "</span>"
+        f"{sign_ring(sign=sign)}"
         '<span class="sky-hint">Tap the sky</span>'
         "</button></div>"
-    )
-
-
-def zodiac_ring() -> str:
-    spans = []
-    for index, key in enumerate(SIGN_ORDER):
-        spans.append(f'<span style="--i:{index}">{get_sign(key)["glyph"]}</span>')
-    return (
-        '<div class="orbit" aria-hidden="true"><div class="ring">'
-        + "".join(spans)
-        + '</div><div class="orbit-core">✦</div></div>'
     )
 
 
@@ -243,8 +239,7 @@ def welcome(commit: Commit, store: StarStore) -> None:
     st.markdown(
         f"""
 <div class="welcome-hero">
-  {brand_logo(wide=True)}
-  {zodiac_ring()}
+  <div class="welcome-sky">{sign_ring()}</div>
   <h1 class="wordmark">COSMICIQ</h1>
   <p class="lede">Your sign, your people, and a sky that turns the page at midnight.</p>
 </div>

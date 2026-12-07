@@ -213,19 +213,12 @@ a, a:visited {
   display: block;
   border-radius: 8px;
 }
-.brand-logo.wide,
-.welcome-hero img.brand-logo.wide {
-  width: 120px !important;
-  max-width: 120px !important;
-  margin: 0 auto 0.15rem;
+.welcome-sky {
+  display: grid;
+  place-items: center;
+  margin: 0 auto 0.2rem;
 }
-.welcome-hero .orbit { width: 200px; height: 200px; margin: 0 auto; }
-.welcome-hero .orbit::before { inset: 12px; }
-.welcome-hero .orbit::after { inset: 34px; }
-.welcome-hero .ring span {
-  font-size: 1.15rem;
-  transform: rotate(calc(var(--i) * 30deg)) translateY(-84px) rotate(calc(var(--i) * -30deg));
-}
+.welcome-sky .sky-wheel { margin: 0 auto; }
 .side-star {
   font-size: 1.6rem;
   color: var(--gold-bright);
