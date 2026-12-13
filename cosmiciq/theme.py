@@ -99,7 +99,7 @@ section.main {
 .block-container {
   max-width: 1080px;
   position: relative;
-  z-index: 1;
+  z-index: auto !important;
 }
 
 h1, h2, h3, h4, h5, h6 {
@@ -537,17 +537,25 @@ button.sky-gate:focus-visible {
 [class*="st-key-horizonyears"] {
   margin: 0.2rem 0 0.8rem;
 }
+#cosmiciq-wander-shelf {
+  position: fixed;
+  z-index: 180;
+  pointer-events: none;
+  background: #070B18;
+  box-shadow: inset 0 -1px 0 rgba(232, 200, 114, 0.42);
+}
 [class*="st-key-wanderbar"] {
   position: fixed;
   top: 3.85rem;
-  left: 0.65rem;
-  z-index: 200;
-  width: calc(100vw - 1.3rem);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 220;
+  width: max-content;
+  max-width: calc(100vw - 1.3rem);
   margin: 0;
   padding: 0.42rem 0.55rem 0.38rem 2.15rem;
   box-sizing: border-box;
   border-radius: 18px;
-  border: 1px solid transparent;
   background: linear-gradient(#141c36, #0c1228);
   border: 1px solid rgba(232, 200, 114, 0.8);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 236, 190, 0.16);
@@ -557,8 +565,8 @@ button.sky-gate:focus-visible {
 }
 @media (min-width: 781px) {
   [class*="st-key-wanderbar"] {
-    width: min(1080px, calc(100vw - 18.75rem - 2.5rem));
-    left: calc(18.75rem + (100vw - 18.75rem - min(1080px, calc(100vw - 18.75rem - 2.5rem))) / 2);
+    left: calc(50% + 9.375rem);
+    max-width: min(736px, calc(100vw - 18.75rem - 2rem));
   }
 }
 [class*="st-key-wanderbar"]::before {
@@ -909,9 +917,10 @@ footer, footer a { color: #C6B07A !important; }
     padding-top: var(--wander-pad, 16.5rem) !important;
   }
   [class*="st-key-wanderbar"] {
-    top: 3.6rem;
-    left: 0.55rem;
-    width: calc(100vw - 1.1rem);
+    top: 3.4rem;
+    left: 50%;
+    width: max-content;
+    max-width: calc(100vw - 1.1rem);
     padding: 0.34rem 0.32rem 0.3rem 1.85rem;
     border-radius: 16px;
   }

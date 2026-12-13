@@ -485,6 +485,8 @@ def test_wander_menu_lists_every_page() -> None:
     front = Path("cosmiciq/frontend/index.html").read_text(encoding="utf-8")
     assert "pinWander" in front
     assert "st-key-wanderbar" in front
+    assert 'shelf.id = "cosmiciq-wander-shelf"' in front
+    assert "#cosmiciq-wander-shelf" in theme
 
 
 def test_city_search_finds_austin() -> None:
