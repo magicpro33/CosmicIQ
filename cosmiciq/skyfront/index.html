@@ -6,6 +6,9 @@
   <body>
     <script>
       (function () {
+        var sentStamp = 0;
+        var visit = "";
+
         function send(type, extra) {
           var msg = { isStreamlitMessage: true, type: type };
           if (extra) {
@@ -18,21 +21,7 @@
           window.parent.postMessage(msg, "*");
         }
 
-        function openSky(gate) {
-          var stage = gate.closest(".sky-stage");
-          if (!stage) {
-            return;
-          }
-          var now = Date.now();
-          var last = Number(stage.getAttribute("data-tap") || "0");
-          if (now - last < 450) {
-            return;
-          }
-          stage.setAttribute("data-tap", String(now));
-          if (stage.getAttribute("data-bursting") !== "1") {
-            stage.setAttribute("data-bursting", "1");
-            stage.classList.add("burst");
-          }
+        function waitMs() {
           var wait = 980;
           try {
             if (window.parent.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -41,57 +30,59 @@
           } catch (err) {
             wait = 880;
           }
+          return wait;
+        }
+
+        function currentVisit() {
+          try {
+            var stage = window.parent.document.querySelector(".sky-stage[data-gate]");
+            if (stage) {
+              return String(stage.getAttribute("data-gate") || "");
+            }
+          } catch (err) {
+            /* fall through to the value Streamlit passed in */
+          }
+          return visit;
+        }
+
+        function notify() {
+          var parent = window.parent;
+          var stamp = Number(parent.__cosmiciqSkyTapAt || 0);
+          var tapVisit = String(parent.__cosmiciqSkyTapToken || "");
+          var openVisit = currentVisit();
+          if (!stamp || !openVisit || tapVisit !== openVisit || stamp === sentStamp) {
+            return;
+          }
+          sentStamp = stamp;
           window.setTimeout(function () {
-            if (!stage.isConnected) {
+            if (Number(parent.__cosmiciqSkyTapAt || 0) !== stamp) {
               return;
             }
-            send("streamlit:setComponentValue", { value: true, dataType: "json" });
-          }, wait);
+            send("streamlit:setComponentValue", { value: stamp, dataType: "json" });
+          }, waitMs());
         }
 
-        function onClick(event) {
-          var node = event.target;
-          if (!node || !node.closest) {
-            return;
+        function arm() {
+          var parent = window.parent;
+          if (parent.__cosmiciqSkyNotify) {
+            parent.removeEventListener("cosmiciq-sky-tap", parent.__cosmiciqSkyNotify);
           }
-          if (node.closest("[class*='st-key-wanderbar']")) {
-            return;
-          }
-          if (node.closest("[data-testid='stSelectboxVirtualDropdown']")) {
-            return;
-          }
-          var gate = node.closest(".sky-gate");
-          if (!gate) {
-            return;
-          }
-          event.preventDefault();
-          openSky(gate);
+          parent.__cosmiciqSkyNotify = notify;
+          parent.addEventListener("cosmiciq-sky-tap", notify);
+          notify();
+          send("streamlit:setFrameHeight", { height: 0 });
         }
 
-        function listen() {
-          var doc;
-          try {
-            doc = window.parent.document;
-          } catch (err) {
-            return;
-          }
-          var previous = window.parent.__cosmiciqSkyClick;
-          if (previous) {
-            doc.removeEventListener("click", previous, true);
-          }
-          window.parent.__cosmiciqSkyClick = onClick;
-          doc.addEventListener("click", onClick, true);
-        }
-
-        listen();
         window.addEventListener("message", function (event) {
           var data = event.data || {};
-          if (data.type === "streamlit:render") {
-            listen();
-            send("streamlit:setFrameHeight", { height: 0 });
+          if (data.type !== "streamlit:render") {
+            return;
           }
+          visit = String((data.args && data.args.token) || "");
+          arm();
         });
         send("streamlit:componentReady", { apiVersion: 1 });
+        arm();
       })();
     </script>
   </body>

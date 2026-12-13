@@ -134,10 +134,10 @@ def sign_ring(*, sign: str | None = None) -> str:
     )
 
 
-def sky_wheel(sign: str, *, moon: str = "", rising: str = "") -> str:
+def sky_wheel(sign: str, *, moon: str = "", rising: str = "", token: str = "") -> str:
     """The traveler's chart, turning until they tap it open."""
     return (
-        '<div class="sky-stage">'
+        f'<div class="sky-stage" data-gate="{esc(token)}">'
         '<button type="button" class="sky-gate" aria-label="Open tonight\'s sky">'
         '<span class="sky-shock" aria-hidden="true"></span>'
         f'<span class="sky-chart">{star_map(sign, moon=moon, rising=rising)}</span>'
@@ -778,8 +778,11 @@ def tonight(profile: dict[str, Any]) -> None:
     reading = daily_reading(profile["sign"], today)
     if st.session_state.get("sky_open") is not True:
         moon, rising = _chart_marks(profile, profile["timezone"])
-        st.markdown(sky_wheel(profile["sign"], moon=moon, rising=rising), unsafe_allow_html=True)
         token = st.session_state.setdefault("sky_gate", uuid.uuid4().hex[:8])
+        st.markdown(
+            sky_wheel(profile["sign"], moon=moon, rising=rising, token=str(token)),
+            unsafe_allow_html=True,
+        )
         if sky_latch(str(token)):
             st.session_state.sky_open = True
             st.rerun()

@@ -463,12 +463,15 @@ def test_sky_tap_replaces_a_stuck_listener() -> None:
 
     text = Path("cosmiciq/skyfront/index.html").read_text(encoding="utf-8")
     assert "removeEventListener" in text
-    assert "__cosmiciqSkyClick" in text
-    assert "isConnected" in text
-    assert "st-key-wanderbar" in text
+    assert "cosmiciq-sky-tap" in text
+    assert "__cosmiciqSkyTapToken" in text
     assert "if (sent)" not in text
     front = Path("cosmiciq/frontend/index.html").read_text(encoding="utf-8")
     assert "star-dust" in front
+    assert "__cosmiciqSkyClick" in front
+    assert "sky-gate" in front
+    assert 'flex-wrap", "nowrap"' in front
+    assert 'flex-wrap", "wrap"' not in front
     memory = Path("cosmiciq/memory.py").read_text(encoding="utf-8")
     assert "sky_latch_{token}" in memory
     render = Path("cosmiciq/render.py").read_text(encoding="utf-8")

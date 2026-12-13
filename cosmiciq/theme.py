@@ -553,48 +553,33 @@ button.sky-gate:focus-visible {
   width: max-content;
   max-width: calc(100vw - 1.3rem);
   margin: 0;
-  padding: 0.42rem 0.55rem 0.38rem 2.15rem;
+  padding: 0.35rem 0.45rem;
   box-sizing: border-box;
   border-radius: 18px;
   background: linear-gradient(#141c36, #0c1228);
   border: 1px solid rgba(232, 200, 114, 0.8);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 236, 190, 0.16);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
 }
+[class*="st-key-wanderbar"]::-webkit-scrollbar { display: none; }
 [data-testid="stMain"]:has([class*="st-key-wanderbar"]) .block-container {
-  padding-top: var(--wander-pad, 12rem) !important;
+  padding-top: var(--wander-pad, 8.5rem) !important;
 }
-@media (min-width: 781px) {
-  [class*="st-key-wanderbar"] {
-    left: calc(50% + 9.375rem);
-    max-width: min(736px, calc(100vw - 18.75rem - 2rem));
-  }
-}
-[class*="st-key-wanderbar"]::before {
-  content: "✦";
-  position: absolute;
-  left: 0.55rem;
-  top: 0.48rem;
-  width: 1.35rem;
-  height: 1.35rem;
-  display: grid;
-  place-items: center;
-  color: #FFF6D4;
-  font-size: 1rem;
-  text-shadow: 0 0 10px rgba(246, 227, 164, 0.85);
-  animation: wander-turn 8s linear infinite;
-  pointer-events: none;
-}
+[class*="st-key-wanderbar"]::before { content: none; }
 [class*="st-key-wanderbar"],
 [class*="st-key-wanderbar"] [data-testid="stHorizontalBlock"] {
   display: flex !important;
   flex-direction: row !important;
-  flex-wrap: wrap !important;
+  flex-wrap: nowrap !important;
   align-items: center !important;
-  justify-content: center !important;
+  justify-content: flex-start !important;
   gap: 0.35rem !important;
 }
 [class*="st-key-wanderbar"] [data-testid="stHorizontalBlock"] {
-  width: 100% !important;
+  width: max-content !important;
 }
 [class*="st-key-wanderbar"] > div,
 [class*="st-key-wanderbar"] [data-testid="stHorizontalBlock"] > div {
@@ -615,11 +600,6 @@ button.sky-gate:focus-visible {
 }
 [class*="st-key-wanderbar"] button[data-testid="stBaseButton-primary"] {
   animation: wander-glow 2.6s ease-in-out infinite;
-}
-@keyframes wander-turn {
-  0% { transform: rotate(0deg) scale(1); }
-  50% { transform: rotate(180deg) scale(1.16); }
-  100% { transform: rotate(360deg) scale(1); }
 }
 @keyframes wander-glow {
   0%, 100% { box-shadow: 0 0 0 rgba(232, 200, 114, 0.2); }
