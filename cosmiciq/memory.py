@@ -32,9 +32,9 @@ def memory_vault(*, payload: str, write: bool, scroll_token: str = "") -> str | 
     return None
 
 
-def sky_latch() -> bool:
-    """True after the traveler taps the sign ring."""
-    return _SKY(key="sky_latch", default=False, tab_index=-1) is True
+def sky_latch(token: str) -> bool:
+    """True after the traveler taps the sign ring on this visit."""
+    return _SKY(key=f"sky_latch_{token}", default=False, tab_index=-1) is True
 
 
 def birthday_bell(notices: list[dict[str, str]]) -> None:

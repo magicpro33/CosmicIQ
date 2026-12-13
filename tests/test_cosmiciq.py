@@ -465,7 +465,17 @@ def test_sky_tap_replaces_a_stuck_listener() -> None:
     assert "removeEventListener" in text
     assert "__cosmiciqSkyClick" in text
     assert "isConnected" in text
+    assert "st-key-wanderbar" in text
     assert "if (sent)" not in text
+    front = Path("cosmiciq/frontend/index.html").read_text(encoding="utf-8")
+    assert "star-dust" in front
+    memory = Path("cosmiciq/memory.py").read_text(encoding="utf-8")
+    assert "sky_latch_{token}" in memory
+    render = Path("cosmiciq/render.py").read_text(encoding="utf-8")
+    assert 'pop("sky_gate"' in render
+    theme = Path("cosmiciq/theme.py").read_text(encoding="utf-8")
+    assert "stSelectboxVirtualDropdown" in theme
+    assert "dust-burst" in theme
 
 
 def test_wander_menu_lists_every_page() -> None:

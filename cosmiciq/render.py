@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import calendar
 import json
+import uuid
 from datetime import date, datetime, time, timedelta
 from typing import Any, Callable
 
@@ -644,7 +645,7 @@ def shell(profile: dict[str, Any], commit: Commit, store: StarStore) -> None:
     page = st.session_state.nav
     if page != "today":
         st.session_state.pop("sky_open", None)
-        st.session_state.pop("sky_latch", None)
+        st.session_state.pop("sky_gate", None)
     if page == "horizon":
         horizon_page(profile)
     elif page == "moon":
@@ -778,7 +779,8 @@ def tonight(profile: dict[str, Any]) -> None:
     if st.session_state.get("sky_open") is not True:
         moon, rising = _chart_marks(profile, profile["timezone"])
         st.markdown(sky_wheel(profile["sign"], moon=moon, rising=rising), unsafe_allow_html=True)
-        if sky_latch():
+        token = st.session_state.setdefault("sky_gate", uuid.uuid4().hex[:8])
+        if sky_latch(str(token)):
             st.session_state.sky_open = True
             st.rerun()
         return

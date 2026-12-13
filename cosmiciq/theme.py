@@ -784,6 +784,63 @@ div[data-testid="stTextInput"] input::placeholder { color: #C6B07A !important; }
 [data-baseweb="menu"] {
   background: #141C36 !important;
 }
+[data-testid="stSelectboxVirtualDropdown"],
+[data-baseweb="popover"],
+[data-baseweb="menu"] {
+  z-index: 4000 !important;
+}
+.star-dust {
+  position: fixed;
+  z-index: 4500;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.star-dust i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 7px;
+  height: 7px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: #FFF8E4;
+  box-shadow: 0 0 10px 2px #FFF1C4;
+  opacity: 0;
+  animation: dust-burst 0.78s ease-out forwards;
+}
+.star-dust i.glyph {
+  width: auto;
+  height: auto;
+  margin: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #FFF6D4;
+  font-style: normal;
+  font-size: 1.2rem;
+  line-height: 1;
+  text-shadow: 0 0 12px rgba(255, 241, 196, 1);
+}
+.star-dust i.ring {
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  background: transparent;
+  border: 2px solid #FFF6D4;
+  box-shadow: 0 0 18px #FFF1C4;
+  animation: dust-ring 0.7s ease-out forwards;
+}
+@keyframes dust-burst {
+  0% { transform: translate(0, 0) scale(0.4); opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(1.15); opacity: 0; }
+}
+@keyframes dust-ring {
+  0% { transform: scale(0.3); opacity: 1; }
+  100% { transform: scale(7); opacity: 0; }
+}
 button[data-testid="stBaseButton-primary"],
 button[kind="primary"] {
   background: linear-gradient(180deg, #f3d78c, #c6a04a) !important;

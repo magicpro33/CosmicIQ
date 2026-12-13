@@ -54,6 +54,12 @@
           if (!node || !node.closest) {
             return;
           }
+          if (node.closest("[class*='st-key-wanderbar']")) {
+            return;
+          }
+          if (node.closest("[data-testid='stSelectboxVirtualDropdown']")) {
+            return;
+          }
           var gate = node.closest(".sky-gate");
           if (!gate) {
             return;
