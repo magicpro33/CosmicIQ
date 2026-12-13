@@ -971,20 +971,28 @@ footer, footer a { color: #C6B07A !important; }
   }
   .sky-stage { min-height: 340px; }
   [data-testid="stMain"]:has([class*="st-key-wanderbar"]) .block-container {
-    padding-top: var(--wander-pad, 16.5rem) !important;
+    padding-top: var(--wander-pad, 8.5rem) !important;
   }
   [class*="st-key-wanderbar"] {
     top: 3.4rem;
     left: 50%;
-    width: max-content;
+    width: calc(100vw - 1.1rem);
     max-width: calc(100vw - 1.1rem);
-    padding: 0.34rem 0.32rem 0.3rem 1.85rem;
+    padding: 0.28rem 0.4rem;
     border-radius: 16px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    flex-wrap: nowrap !important;
+    justify-content: flex-start !important;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
   }
-  [class*="st-key-wanderbar"]::before {
-    left: 0.38rem;
-    top: 0.34rem;
-    font-size: 0.92rem;
+  [class*="st-key-wanderbar"]::-webkit-scrollbar { display: none; }
+  [class*="st-key-wanderbar"]::before { content: none; }
+  [class*="st-key-wanderbar"],
+  [class*="st-key-wanderbar"] [data-testid="stHorizontalBlock"] {
+    flex-wrap: nowrap !important;
+    justify-content: flex-start !important;
   }
   [class*="st-key-wanderbar"] button[data-testid="stBaseButton-primary"],
   [class*="st-key-wanderbar"] button[data-testid="stBaseButton-secondary"] {

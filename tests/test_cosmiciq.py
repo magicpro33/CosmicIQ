@@ -476,6 +476,7 @@ def test_sky_tap_replaces_a_stuck_listener() -> None:
     theme = Path("cosmiciq/theme.py").read_text(encoding="utf-8")
     assert "stSelectboxVirtualDropdown" in theme
     assert "dust-burst" in theme
+    assert "overscroll-behavior-x: contain" in theme
 
 
 def test_wander_menu_lists_every_page() -> None:

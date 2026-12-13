@@ -137,9 +137,21 @@
           bar.style.setProperty("right", "auto", "important");
           bar.style.setProperty("margin", "0", "important");
           bar.style.setProperty("transform", "none", "important");
-          bar.style.setProperty("width", "max-content", "important");
-          bar.style.setProperty("max-width", maxWidth + "px", "important");
           bar.style.setProperty("z-index", "220", "important");
+          if (narrow) {
+            bar.style.setProperty("width", maxWidth + "px", "important");
+            bar.style.setProperty("max-width", maxWidth + "px", "important");
+            bar.style.setProperty("overflow-x", "auto", "important");
+            bar.style.setProperty("overflow-y", "hidden", "important");
+            bar.style.setProperty("flex-wrap", "nowrap", "important");
+            bar.style.setProperty("justify-content", "flex-start", "important");
+          } else {
+            bar.style.setProperty("width", "max-content", "important");
+            bar.style.setProperty("max-width", maxWidth + "px", "important");
+            bar.style.setProperty("overflow", "visible", "important");
+            bar.style.setProperty("flex-wrap", "wrap", "important");
+            bar.style.setProperty("justify-content", "center", "important");
+          }
           var barWidth = Math.min(bar.offsetWidth, maxWidth);
           var left = innerLeft + (innerWidth - barWidth) / 2;
           var minLeft = box.left + (narrow ? 8 : 14);
@@ -167,6 +179,16 @@
           shelf.style.width = box.width + "px";
           shelf.style.height = pad + "px";
           main.style.setProperty("--wander-pad", pad + "px");
+          if (narrow) {
+            var active = bar.querySelector("button[data-testid='stBaseButton-primary']");
+            if (active) {
+              var chip = active.getBoundingClientRect();
+              var frame = bar.getBoundingClientRect();
+              if (chip.left < frame.left + 6 || chip.right > frame.right - 6) {
+                bar.scrollLeft += (chip.left + chip.width / 2) - (frame.left + frame.width / 2);
+              }
+            }
+          }
         }
 
         function starDust(doc, x, y) {
