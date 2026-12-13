@@ -472,6 +472,7 @@ def test_sky_tap_replaces_a_stuck_listener() -> None:
     assert "sky-gate" in front
     assert 'flex-wrap", "nowrap"' in front
     assert 'flex-wrap", "wrap"' not in front
+    assert "box.width - edge" in front
     memory = Path("cosmiciq/memory.py").read_text(encoding="utf-8")
     assert "sky_latch_{token}" in memory
     render = Path("cosmiciq/render.py").read_text(encoding="utf-8")
