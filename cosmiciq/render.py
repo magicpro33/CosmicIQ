@@ -83,6 +83,39 @@ def _go(page: str) -> None:
     st.session_state.nav = page
 
 
+_WANDER_GLYPH = {
+    "today": "☾",
+    "horizon": "✶",
+    "moon": "☽",
+    "circle": "✦",
+    "bonds": "⚭",
+    "lookup": "✧",
+    "traveler": "☉",
+}
+
+
+def wander_menu() -> None:
+    """The wander choices, pinned to the top of the page."""
+    active = st.session_state.get("nav", "today")
+    with st.container(
+        key="wanderbar",
+        horizontal=True,
+        wrap=True,
+        gap="small",
+        vertical_alignment="center",
+        horizontal_alignment="center",
+    ):
+        for key, label in PAGES.items():
+            st.button(
+                f"{_WANDER_GLYPH[key]}  {label}",
+                key=f"wander_{key}",
+                on_click=_go,
+                args=(key,),
+                type="primary" if key == active else "secondary",
+                width="content",
+            )
+
+
 def sign_ring(*, sign: str | None = None) -> str:
     """The twelve signs turning in a circle. Pass a sign to mark it in the center."""
     spans = []
@@ -578,14 +611,6 @@ def shell(profile: dict[str, Any], commit: Commit, store: StarStore) -> None:
 """,
             unsafe_allow_html=True,
         )
-        st.markdown('<p class="eyebrow">Wander</p>', unsafe_allow_html=True)
-        st.radio(
-            "Wander",
-            list(PAGES),
-            format_func=lambda key: PAGES[key],
-            key="nav",
-            label_visibility="collapsed",
-        )
         st.markdown('<p class="eyebrow">Chart</p>', unsafe_allow_html=True)
         if st.session_state.get("mode_for") != profile["id"]:
             st.session_state.chart_mode = profile.get("mode") or "basic"
@@ -615,6 +640,7 @@ def shell(profile: dict[str, Any], commit: Commit, store: StarStore) -> None:
         moment = local_now(profile["timezone"])
         st.caption(f"{pretty_date(moment.date())} · {timezone_label(profile['timezone'])}")
         st.caption("The page turns at midnight.")
+    wander_menu()
     page = st.session_state.nav
     if page != "today":
         st.session_state.pop("sky_open", None)

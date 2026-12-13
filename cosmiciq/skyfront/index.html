@@ -6,8 +6,6 @@
   <body>
     <script>
       (function () {
-        var sent = false;
-
         function send(type, extra) {
           var msg = { isStreamlitMessage: true, type: type };
           if (extra) {
@@ -22,15 +20,19 @@
 
         function openSky(gate) {
           var stage = gate.closest(".sky-stage");
-          if (!stage || stage.getAttribute("data-bursting") === "1") {
+          if (!stage) {
             return;
           }
-          stage.setAttribute("data-bursting", "1");
-          stage.classList.add("burst");
-          if (sent) {
+          var now = Date.now();
+          var last = Number(stage.getAttribute("data-tap") || "0");
+          if (now - last < 450) {
             return;
           }
-          sent = true;
+          stage.setAttribute("data-tap", String(now));
+          if (stage.getAttribute("data-bursting") !== "1") {
+            stage.setAttribute("data-bursting", "1");
+            stage.classList.add("burst");
+          }
           var wait = 980;
           try {
             if (window.parent.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -40,6 +42,9 @@
             wait = 880;
           }
           window.setTimeout(function () {
+            if (!stage.isConnected) {
+              return;
+            }
             send("streamlit:setComponentValue", { value: true, dataType: "json" });
           }, wait);
         }
@@ -57,19 +62,18 @@
           openSky(gate);
         }
 
-        var bound = false;
-
         function listen() {
-          if (bound) {
-            return;
-          }
           var doc;
           try {
             doc = window.parent.document;
           } catch (err) {
             return;
           }
-          bound = true;
+          var previous = window.parent.__cosmiciqSkyClick;
+          if (previous) {
+            doc.removeEventListener("click", previous, true);
+          }
+          window.parent.__cosmiciqSkyClick = onClick;
           doc.addEventListener("click", onClick, true);
         }
 

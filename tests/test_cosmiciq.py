@@ -458,6 +458,35 @@ def test_logo_links_home() -> None:
     assert markup.startswith("<a ") and markup.endswith("</a>")
 
 
+def test_sky_tap_replaces_a_stuck_listener() -> None:
+    from pathlib import Path
+
+    text = Path("cosmiciq/skyfront/index.html").read_text(encoding="utf-8")
+    assert "removeEventListener" in text
+    assert "__cosmiciqSkyClick" in text
+    assert "isConnected" in text
+    assert "if (sent)" not in text
+
+
+def test_wander_menu_lists_every_page() -> None:
+    from pathlib import Path
+
+    from cosmiciq.render import PAGES
+
+    source = Path("cosmiciq/render.py").read_text(encoding="utf-8")
+    assert "def wander_menu" in source
+    assert 'key="wanderbar"' in source
+    assert 'key=f"wander_{key}"' in source
+    assert 'st.radio(\n            "Wander"' not in source
+    assert set(PAGES) == {"today", "horizon", "moon", "circle", "bonds", "lookup", "traveler"}
+    theme = Path("cosmiciq/theme.py").read_text(encoding="utf-8")
+    assert "st-key-wanderbar" in theme
+    assert "position: fixed" in theme
+    front = Path("cosmiciq/frontend/index.html").read_text(encoding="utf-8")
+    assert "pinWander" in front
+    assert "st-key-wanderbar" in front
+
+
 def test_city_search_finds_austin() -> None:
     found = search_places("aust")
     assert found

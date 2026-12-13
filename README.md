@@ -19,10 +19,11 @@ streamlit run app.py
 
 ## What you can do
 
-- **Tonight's Sky** opens on a spinning ring of the twelve signs. Tap it and the ring bursts, then the daily reading appears: the moon, a lucky number, color, and hour, a one-minute ritual, and a peek at tomorrow. Leave the page and come back, and the ring is waiting again. The reading stays the same until midnight in the timezone on your chart. In Advanced it also shows your sun, moon, and rising.
+- **Wander** stays at the top of every page: Tonight's Sky, Month & Year, Moon Phase, Your Circle, Cosmic Bonds, Star Lookup, and Traveler. The open page glows gold. On a phone the choices wrap onto extra rows instead of sliding off the screen.
+- **Tonight's Sky** opens on the turning chart. Tap it and the chart bursts, then the daily reading appears: the moon, a lucky number, color, and hour, a one-minute ritual, and a peek at tomorrow. Leave the page and come back, and the chart is waiting again. The reading stays the same until midnight in the timezone on your chart. In Advanced it also shows your sun, moon, and rising.
 - **Month & Year** is the longer view of that same sign. The year is twelve months you can tap. The open month shows what to lean into, what to watch, one move, and the weeks. You can also look at last year and next year.
 - **Moon Phase** is the almanac: the phase in the sky now, what it holds, the next new moons and quarters and full moons, and rare events with a drawing for each.
-- **Basic / Advanced** sits under the menu. Basic is the default. Advanced asks for a birth moment on the Traveler page and on each person in the circle, and Star Lookup can open a birth moment too.
+- **Basic / Advanced** stays in the sidebar. Basic is the default. Advanced asks for a birth moment on the Traveler page and on each person in the circle, and Star Lookup can open a birth moment too.
 - **Your Circle** keeps the invite at the top. People you add sit below it as small stars. Tap a star for the sign breakdown. Tonight's Sky shows a birthday only when it falls within the next five days, and a browser notice can start then too.
 - The **AI Upscale** logo in the sidebar opens https://aiupscalellc.netlify.app/donate.
 - **Cosmic Bonds** is the weather between you and each person in the circle. The natal tone stays put. The day's number drifts a little after midnight.
